@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Market Time Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: a game console. Left = the year (news, live chart, lesson), right = your controls and stats. Stacks on phones. */
+:root {
+  --bg: #0F1B2D; --panel: #17263D; --panel-2: #1E3354; --line: #2A4064;
+  --fg: #EAF0F7; --muted: #A6B6CB;
+  --accent: #F2B33D;  /* you */
+  --twin: #B9A4FF;    /* never touched */
+  --bad: #FF9C6B; --good: #9EE6B4;
+  --news: #2A1E14; --news-line: #6B4A1F;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: Inter, "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { font-family: var(--display); font-weight: 700; letter-spacing: 0.06em; font-size: 18px; }
+.tag { font-size: 12px; color: var(--muted); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+.panel { background: var(--panel); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.news { background: var(--news); border: 1px solid var(--news-line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.news .headline { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1.25; }
+.bigyear { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1; color: var(--accent); }
+.month { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 20px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } .between { justify-content: space-between; }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-family: var(--display); font-size: 28px; font-variant-numeric: tabular-nums; }
+.slider { display: grid; grid-template-columns: 120px minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
+.slider label { font-size: 14px; } .slider output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; } input[type=range]:disabled { opacity: 0.5; }
+.mixbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--line); } .mixbar span { display: block; height: 100%; }
+button { font-family: inherit; font-size: 16px; font-weight: 700; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; border: 1px solid transparent; }
+button.primary { background: var(--accent); color: #0F1B2D; } button.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+button:disabled { opacity: 0.6; cursor: progress; }
+button:focus-visible, input:focus-visible { outline: 3px solid #5CC8FF; outline-offset: 2px; }
+.choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.choice.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .choice.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 700px) { .choice.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .choice, .choice.two { grid-template-columns: minmax(0, 1fr); } }
+.choice button { text-align: left; background: var(--panel-2); color: var(--fg); border: 2px solid var(--line); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 14px; min-height: 0; }
+.choice button strong { font-family: var(--display); font-size: 17px; } .choice button[aria-pressed=true] { border-color: var(--accent); background: #24406A; }
+.lang { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lang button { border-radius: 0; min-height: 40px; padding: 0 14px; font-size: 14px; background: transparent; color: var(--muted); } .lang button[aria-pressed=true] { background: var(--panel-2); color: var(--fg); }
+.meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .meter span { display: block; height: 100%; background: #5CC8FF; transition: width 0.4s; }
+.log { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; font-size: 13px; } .log div { padding: 6px 10px; background: var(--panel-2); border-radius: 8px; }
+.chartbox { width: 100%; overflow-x: auto; } svg text { fill: var(--muted); font-family: var(--body); font-size: 11px; }
+.event { background: #3A1F1A; border: 1px solid #8A3B2A; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.lesson { background: #13304A; border: 1px solid #285F8A; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.lesson .eyebrow { color: #7FD3FF; } .lesson h3 { font-size: 18px; } .lesson p { margin: 0; font-size: 14px; }
+.board { display: flex; flex-direction: column; gap: 8px; }
+.board .r { display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; gap: 10px; align-items: center; font-size: 14px; }
+@media (max-width: 520px) { .board .r { grid-template-columns: 100px minmax(0, 1fr) 84px; font-size: 13px; } }
+.board .bar { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; } .board .bar span { display: block; height: 100%; border-radius: 7px; transition: width 0.3s; }
+.board .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.verdict { font-family: var(--display); font-weight: 700; font-size: 17px; } .verdict.up { color: var(--good); } .verdict.down { color: var(--bad); }
+.score { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.score .panel { background: var(--panel-2); padding: 14px; gap: 4px; } .score b { font-family: var(--display); font-size: 22px; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; } th:first-child, td:first-child { text-align: left; }
+.note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.delta { font-family: var(--display); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; min-height: 24px; opacity: 0; transform: translateY(6px); transition: opacity 0.4s, transform 0.4s; }
+.delta.show { opacity: 1; transform: none; } .delta.up { color: var(--good); } .delta.down { color: var(--bad); }
+.locked { background: var(--panel-2); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
+.overlay { position: fixed; inset: 0; background: rgba(5, 10, 20, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+.modal { background: #2A1414; border: 2px solid #C24A3A; border-radius: 18px; padding: 22px; max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.modal h2 { font-size: 24px; color: #FFB4A3; } .modal .big { font-family: var(--display); font-size: 34px; font-weight: 700; color: var(--bad); font-variant-numeric: tabular-nums; }
+.modal .opts { display: flex; flex-direction: column; gap: 10px; }
+.modal .opts button { text-align: left; background: #3A1F1F; color: var(--fg); border: 1px solid #7A3A30; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; font-size: 15px; }
+.modal .opts button span { font-weight: 500; font-size: 13px; color: var(--muted); }
+.modal .eyebrow { color: #FFB4A3; }
+.modal.calm { background: #14243C; border-color: #3E7BB8; } .modal.calm h2 { color: #BFE6FF; } .modal.calm .eyebrow { color: #7FD3FF; } .modal.calm .big { color: var(--fg); }
+.modal.calm .opts button { background: #1C3150; border-color: #34567F; }
+.goal { background: var(--panel-2); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.learned { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .meter span, .delta, .board .bar span { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="row"><span class="brand">MARKET TIME MACHINE</span><span class="tag" data-t="tag"></span></div>
+    <div class="row">
+      <div class="lang" role="group" aria-label="Language / Ngôn ngữ">
+        <button type="button" data-lang="vi" aria-pressed="false">Tiếng Việt</button>
+        <button type="button" data-lang="en" aria-pressed="false">English</button>
+      </div>
+      <button class="ghost" id="restartBtn" type="button" data-t="newGame"></button>
+    </div>
+  </header>
+
+  <section id="start" class="panel" aria-labelledby="startTitle">
+    <span class="eyebrow" data-t="setupEyebrow"></span>
+    <h1 id="startTitle" style="font-size: 30px" data-t="startTitle"></h1>
+    <p class="muted" style="margin:0; max-width: 66ch" data-t="startIntro"></p>
+    <h3 style="font-size:16px" data-t="step0"></h3>
+    <div class="choice" id="scChoice">
+      <button type="button" data-v="house" aria-pressed="true"><strong data-t="scHouse"></strong><span data-t="scHouseD"></span></button>
+      <button type="button" data-v="retire" aria-pressed="false"><strong data-t="scRetire"></strong><span data-t="scRetireD"></span></button>
+      <button type="button" data-v="build" aria-pressed="false"><strong data-t="scBuild"></strong><span data-t="scBuildD"></span></button>
+    </div>
+    <h3 style="font-size:16px" data-t="step1"></h3>
+    <div class="choice" id="modeChoice">
+      <button type="button" data-v="true" aria-pressed="false"><strong data-t="modeTrue"></strong><span data-t="modeTrueD"></span></button>
+      <button type="button" data-v="mystery" aria-pressed="true"><strong data-t="modeMys"></strong><span data-t="modeMysD"></span></button>
+      <button type="button" data-v="shuffled" aria-pressed="false"><strong data-t="modeShuf"></strong><span data-t="modeShufD"></span></button>
+    </div>
+    <h3 style="font-size:16px" data-t="step2"></h3>
+    <div class="choice two" id="whoChoice">
+      <button type="button" data-v="you" aria-pressed="true"><strong data-t="whoYou"></strong><span data-t="whoYouD"></span></button>
+      <button type="button" data-v="star" aria-pressed="false"><strong data-t="whoStar"></strong><span data-t="whoStarD"></span></button>
+    </div>
+    <div id="youSetup" style="display:flex; flex-direction:column; gap:12px">
+      <h3 style="font-size:16px" data-t="step3"></h3>
+      <div class="choice four" id="styleChoice">
+        <button type="button" data-v="cons" aria-pressed="false"><strong data-t="styleCons"></strong><span data-t="styleConsD"></span></button>
+        <button type="button" data-v="bal" aria-pressed="true"><strong data-t="styleBal"></strong><span data-t="styleBalD"></span></button>
+        <button type="button" data-v="agg" aria-pressed="false"><strong data-t="styleAgg"></strong><span data-t="styleAggD"></span></button>
+        <button type="button" data-v="custom" aria-pressed="false"><strong data-t="styleCustom"></strong><span data-t="styleCustomD"></span></button>
+      </div>
+      <div id="startSliders" style="display:flex; flex-direction:column; gap:6px"></div>
+    </div>
+    <div id="starSetup" class="locked" hidden><span data-t="managerMix"></span><span id="starMixText" class="muted"></span></div>
+    <div class="mixbar" id="startMix" aria-hidden="true"></div>
+    <div class="row between"><span class="muted small" id="startFoot"></span><button class="primary" id="beginBtn" type="button" data-t="begin"></button></div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="grid">
+      <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+        <div class="panel">
+          <div class="row between">
+            <div><div class="eyebrow" id="turnLabel"></div><div class="bigyear" id="yearLabel"></div><div class="month" id="monthLabel"></div></div>
+            <div class="stat" style="text-align:right"><span class="muted small" data-t="yourPortfolio"></span><b id="valueLabel"></b><span id="deltaLabel" class="delta" aria-live="polite"></span></div>
+          </div>
+          <div class="goal"><div class="row between"><span class="eyebrow" data-t="goalEyebrow"></span></div><div id="goalText"></div><div class="meter"><span id="goalBar" style="width:0%"></span></div></div>
+          <div class="news" aria-live="polite"><span class="eyebrow" data-t="headlines"></span><div class="headline" id="headline"></div></div>
+          <div id="eventBox" class="event" hidden></div>
+          <div id="lessonBox" class="lesson" hidden aria-live="polite"><span class="eyebrow" data-t="lessonEyebrow"></span><h3 id="lessonTitle"></h3><p id="lessonText"></p></div>
+        </div>
+        <div class="panel">
+          <h2 style="font-size:17px" data-t="chartTitle"></h2>
+          <div class="chartbox"><svg id="chart" viewBox="0 0 680 270" width="100%" role="img" aria-label="Portfolio value over time"></svg></div>
+          <div class="board" id="board"></div>
+          <div class="verdict" id="verdict"></div>
+          <div class="small muted" data-t="explain"></div>
+        </div>
+        <div class="panel"><h2 style="font-size:17px" data-t="logTitle"></h2><div class="log" id="log"></div></div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+        <div class="panel">
+          <h2 style="font-size:17px" data-t="yourMove"></h2>
+          <div id="saveBox" style="display:flex;flex-direction:column;gap:6px"><div class="slider"><label for="saveSlider" data-t="save"></label><input type="range" id="saveSlider" min="0" max="1000" step="50" value="300"><output id="saveOut">$300</output></div>
+          <div class="small muted" data-t="saveNote"></div></div>
+          <div id="flowFixed" class="small muted" hidden></div>
+          <div id="lockedBox" class="locked" hidden><span data-t="managerLocked"></span><button class="ghost" id="fireBtn" type="button" data-t="fire"></button></div>
+          <div style="display:flex; flex-direction:column; gap:6px" id="gameSliders"></div>
+          <div class="mixbar" id="gameMix" aria-hidden="true"></div>
+          <div class="small muted" id="rebalanceNote"></div>
+          <div class="row" style="flex-wrap:nowrap"><button class="primary" id="playBtn" type="button" style="flex:1"></button><button class="ghost" id="speedBtn" type="button"></button></div>
+          <div class="small muted" data-t="autoNote"></div>
+        </div>
+        <div class="panel">
+          <div class="row between"><span data-t="calm"></span><b id="calmLabel">70</b></div>
+          <div class="meter" aria-hidden="true"><span id="calmBar" style="width:70%"></span></div>
+          <div class="small muted" data-t="calmNote"></div>
+          <div class="row between small"><span class="muted" id="putInName"></span><span id="putInLabel"></span></div>
+          <div class="row between small"><span class="muted" data-t="fees"></span><span id="feesLabel"></span></div>
+          <div class="row between small"><span class="muted" data-t="taxes"></span><span id="taxLabel"></span></div>
+          <div class="row between small"><span class="muted" data-t="forced"></span><span id="forcedLabel"></span></div>
+          <div class="row between small"><span class="muted" data-t="cashOnHand"></span><span id="cashLabel"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="end" class="panel" hidden aria-labelledby="endTitle">
+    <span class="eyebrow" id="endEyebrowEl"></span>
+    <h1 id="endTitle" style="font-size: 28px"></h1>
+    <p class="muted" id="endSummary" style="margin:0; max-width: 68ch"></p>
+    <div class="lesson"><span class="eyebrow" data-t="takeawayT"></span><p id="takeaway"></p></div>
+    <div class="score" id="scoreGrid"></div>
+    <div class="panel" style="background: var(--panel-2)"><h2 style="font-size:17px" data-t="learnedTitle"></h2><ul class="learned" id="learnedList"></ul></div>
+    <div class="panel" style="background: var(--panel-2)"><h2 style="font-size:17px" data-t="reveal"></h2><div style="overflow-x:auto"><table id="revealTable"></table></div></div>
+    <div class="row"><button class="primary" id="againBtn" type="button" data-t="again"></button><button class="ghost" id="menuBtn" type="button" data-t="menu"></button></div>
+  </section>
+
+  <p class="note" data-t="dataNote"></p>
+</div>
+
+<div class="overlay" id="moment" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <span class="eyebrow" id="mWhen"></span>
+    <h2 id="mTitle"></h2>
+    <div class="big" id="mBig"></div>
+    <p style="margin:0" id="mText"></p>
+    <div class="opts" id="mOpts"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var M = {"S":[0.24,6.4,5.31,3.41,-0.22,0.12,4.47,-6.97,-4.9,1.29,10.97,4.1,5.05,-0.07,2.92,4.25,-0.1,-0.61,4.52,-3.77,-0.6,-1.27,7.11,2.81,-0.12,-2.48,3.94,1.42,-2.84,3.16,0.85,0.94,-1.08,-5.21,-0.77,-3.32,0.45,-2.14,-9.08,0.45,6.88,-2.39,-2.66,-2.05,-11.25,3.18,5.05,1.47,-0.3,-3.35,4.95,-3.51,-2.82,-5.92,-10.76,1.14,-4.76,-1.37,6.63,-1.03,-0.22,-6.41,1.31,5.29,5.31,5.7,0.6,-0.17,3.16,2.03,1.21,3.07,4.94,1.09,-1.56,0.97,-2.56,2.86,-2.24,-1.39,2.78,0.1,4.77,2.73,-1.35,1.68,-0.25,-2.41,1.34,2.18,1.81,0.31,0.28,-2.62,3.96,2.15,1.47,-0.02,1.49,0.8,-0.79,-2.7,0.72,2.29,2.53,3.62,2.0,2.15,0.69,1.6,-2.47,4.18,3.39,0.35,0.58,-4.2,3.08,2.99,-4.8,1.24,-6.63,-1.56,-2.63,4.24,2.56,-4.25,-6.08,2.11,-4.85,-20.19,-8.61,-0.35,-1.1,-6.71,-5.69,12.32,6.65,2.86,1.27,8.12,3.65,2.4,2.09,2.22,1.36,-2.9,5.94,4.09,-5.88,-3.54,-0.16,0.86,3.37,4.58,2.49,3.71,3.46,3.15,-1.11,2.22,0.66,-3.66,3.1,-10.4,-0.79,3.02,1.77,1.56,4.78,4.16,2.89,-0.04,-3.09,-1.15,2.92,3.39,3.02,-0.21,-2.83,2.18,4.27,2.33,2.72,1.46,4.58,-1.12,3.26,0.25,1.19,2.12,3.86,1.52,0.97,-0.13,2.72,0.2,1.53,3.2,1.5,-0.43,1.78,-2.65,5.71,0.64,-1.11,2.83,0.06,0.88,0.98,-0.43,-0.08,-2.42,-4.51,4.32,2.93,-1.1,-6.42,-0.55,6.36,2.83,-0.3,1.07,3.3,1.2,-0.44,-0.51,1.2,3.95,1.44,2.58,1.75,-0.15,1.69,1.78,0.99,0.25,1.65,2.74,1.59,2.88,4.86,-2.89,0.07,-1.66,1.96,2.11,1.58,2.45,1.68,-3.85,-2.07,-5.56,1.74,5.83,1.95,3.72,-1.53,1.41,3.83,-3.13,3.09,0.01,4.43,2.47,3.35,0.12,-18.92,4.32,5.89,6.51,3.48,5.89,-0.63,1.73,3.95,4.26,2.79,2.49,0.82,6.02,0.76,1.81,3.07,2.19,-0.08,0.45,4.75,0.27,-2.05,-2.9,-0.89,0.12,-7.87,-3.37,0.47,6.45,-7.28,-3.09,5.29,0.01],"B":[2.64,0.22,-0.18,0.55,0.39,1.67,0.78,1.42,4.68,2.64,-2.02,1.84,-0.17,-1.85,-1.42,0.84,-2.45,-2.42,1.37,-0.72,0.65,-1.03,1.15,-1.5,-2.52,1.68,2.62,2.68,-3.1,3.26,0.91,2.26,0.73,0.96,0.64,4.32,1.08,0.91,2.1,-1.59,-1.57,1.33,0.76,2.6,2.33,1.67,-0.26,-3.13,0.82,1.46,-2.55,1.0,0.83,2.27,2.65,3.51,3.48,-0.24,-0.55,0.5,0.18,1.54,1.04,-0.88,3.45,2.22,-4.92,-3.43,1.81,0.2,0.28,0.6,1.32,0.91,2.34,-3.84,-2.6,0.31,2.23,2.13,1.56,0.58,-0.38,0.03,0.43,0.75,-2.29,1.65,1.96,1.46,-1.11,-0.29,0.83,-1.73,-0.27,0.94,0.77,-0.83,-0.82,-1.77,-0.54,0.43,0.59,2.1,1.69,0.31,1.43,0.7,-1.22,0.72,1.67,-0.66,-0.09,-2.4,1.22,3.06,1.59,0.3,3.42,0.75,3.22,0.31,2.15,-1.07,-1.29,-1.44,1.06,1.29,1.92,-0.65,2.56,9.17,-0.6,-2.59,0.64,-0.65,-2.64,-3.17,1.59,0.06,1.82,0.36,0.2,-1.24,-0.82,0.63,-0.01,-0.65,3.76,2.05,1.79,2.73,0.63,1.1,-1.55,-4.01,-0.53,-1.24,1.66,-0.12,2.61,1.62,0.25,5.85,2.75,-1.2,1.3,0.41,0.24,0.16,-1.44,1.14,2.17,1.59,0.86,-1.07,-0.18,-0.1,0.95,-0.42,-1.38,-0.4,0.32,1.76,-1.21,-2.8,-2.05,-1.07,-0.33,1.75,-0.58,-1.21,0.56,1.44,0.15,0.31,1.43,-0.11,0.7,1.17,-0.68,2.05,-0.05,1.15,2.82,-0.64,-0.32,0.97,-1.92,-1.1,0.52,1.39,0.18,0.98,-1.35,0.35,1.39,2.65,-0.73,0.8,0.15,1.51,1.26,-0.36,-0.43,-0.9,-2.89,-2.62,0.69,0.28,-0.28,1.65,0.19,1.07,-0.86,1.07,0.26,-1.1,0.28,-0.2,-1.24,-2.03,0.4,-0.0,-0.64,0.81,0.4,0.24,-0.64,-0.95,0.5,2.58,1.2,0.47,1.1,0.53,1.25,2.92,3.61,0.14,-0.42,0.06,-0.66,-0.25,0.96,2.23,5.17,1.75,-0.03,-0.42,0.94,-0.19,-0.19,-0.82,-0.57,-0.41,-1.12,-1.35,-2.69,-0.11,0.3,0.94,1.73,0.43,-0.61,-1.57,0.29,0.85,-2.2,-1.21,-1.44,-4.78,-0.97,-1.68,2.18,0.24,-4.72,-3.39,1.05,2.48],"G":[0.0,2.77,-0.34,4.05,-2.92,-2.34,0.34,-3.07,1.76,2.42,-0.68,-0.68,-1.71,0.0,-0.35,-1.05,-2.47,-5.43,-1.92,0.39,3.11,17.36,-5.79,-3.41,0.35,5.63,-4.67,-2.1,-1.79,4.0,-1.4,-2.67,-0.17,-1.46,-1.48,1.88,-2.21,-1.13,0.38,-1.14,4.62,-0.74,-0.74,1.49,4.04,0.0,-2.47,0.0,2.17,4.96,-0.68,3.06,3.63,2.23,-2.49,-0.96,2.9,-0.63,0.63,4.08,7.53,0.56,-5.01,-3.81,8.54,0.0,-1.4,2.56,5.28,0.0,2.9,4.36,1.72,-2.17,0.49,-0.98,-4.71,2.08,1.53,0.75,1.0,3.7,4.52,0.68,-4.07,-0.24,2.6,-1.15,-1.63,2.13,-1.62,3.3,4.11,3.07,1.49,6.92,7.84,0.91,0.36,9.69,10.47,-11.7,6.38,-0.16,-5.53,-2.01,7.17,0.32,0.16,5.39,-1.5,3.66,-1.77,-1.65,1.37,0.0,7.22,5.89,6.75,-0.37,10.83,3.6,4.99,-5.99,-2.31,0.0,5.74,-10.74,-1.07,-2.77,-5.7,7.23,5.27,9.78,-2.01,-3.68,4.38,1.83,-1.27,1.61,5.06,4.61,8.05,0.71,-1.5,-2.06,1.64,3.23,4.87,2.32,-3.24,1.93,4.52,5.59,2.09,1.53,-2.23,1.1,3.49,4.08,2.16,1.06,2.88,11.82,0.74,-5.98,4.38,-5.69,0.85,5.5,-3.95,-1.61,-3.64,0.63,-0.31,2.26,7.06,0.11,-1.43,-2.15,-0.77,-2.63,-2.15,-6.59,-4.97,-5.02,-4.24,5.13,-0.22,-2.37,-3.11,-4.23,1.8,4.5,2.77,-2.84,-0.69,-0.78,2.5,-1.22,-4.48,-1.21,-3.85,2.21,4.16,-1.92,-3.91,1.7,0.0,-1.42,-4.57,-0.89,0.63,3.02,-6.3,-0.92,2.04,9.29,3.75,-0.24,1.53,1.19,4.78,0.22,-0.97,-4.52,-2.29,-6.54,3.03,3.52,-0.24,2.92,-1.66,1.12,-1.83,3.72,2.42,-2.59,0.16,-1.4,5.3,0.0,-0.45,0.75,-2.4,-1.61,-3.43,-2.91,-0.33,1.42,0.49,2.38,3.36,2.17,-1.44,-1.15,-0.16,5.84,3.97,6.16,0.73,-1.06,-1.61,0.54,5.54,2.31,-0.31,5.72,1.96,0.93,6.64,6.61,-2.39,-1.14,-1.79,-0.43,0.48,-3.16,-4.98,2.44,5.11,-0.81,-1.47,-1.27,-0.56,0.11,2.53,-1.76,1.45,2.2,4.96,-0.56,-4.54,-0.65,-5.66,1.85,-4.76,-1.01,3.67,4.23],"C":[0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.375,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.471,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.279,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.132,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.083,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.263,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.391,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.359,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.116,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.025,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.075,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.157,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.173,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.033,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.008,0.165,0.165,0.165,0.165,0.165,0.165,0.165,0.165,0.165,0.165,0.165,0.165]}; // monthly % returns 1998-01..2022-12: S = US stocks (S&P 500 total return), B = 10-year Treasury (estimated), G = gold, C = cash
+  var TXT = {
+    en: {
+      tag: "Prototype · game money only · not investment advice", newGame: "New game",
+      setupEyebrow: "Set up your run", startTitle: "Real markets, month by month. One goal.",
+      startIntro: "Pick a goal, then invest through real market history, month by month. The game runs on its own and stops only at the moments that matter: a crash, a hype wave, a mix that has drifted, a deadline coming up. Two real kinds of funds race alongside you, so you can see how your choices compare.",
+      step0: "1. Pick a goal", step1: "2. Pick a mode", modeTrue: "True history", modeTrueD: "Real years in order, shown. Good first run.",
+      modeMys: "Mystery era", modeMysD: "Same years, dates hidden. Revealed at the end.",
+      modeShuf: "Shuffled history", modeShufD: "Real years in random order, no repeats. Never the same twice.",
+      step2: "3. Who picks your mix?", whoYou: "You, with index funds", whoYouD: "Fee 0.05% a year. You choose the mix and can change it every year.",
+      whoStar: "A star manager fund", whoStarD: "Fee 1.2% a year. The manager picks the mix and you can't change it. You can fire them anytime.",
+      step3: "4. Your starting mix", styleCons: "Conservative", styleConsD: "Mostly bonds. Smaller drops, slower growth.",
+      styleBal: "Balanced", styleBalD: "Stocks and bonds mixed.", styleAgg: "Aggressive", styleAggD: "Mostly stocks. Bigger swings.",
+      styleCustom: "Custom", styleCustomD: "Set the sliders yourself.",
+      managerMix: "The manager's mix (you can't change it):", startFoot: "Start: $10,000.", begin: "Start the run",
+      cashNote: "Cash is whatever you don't invest. Lower an investment to free up cash.",
+      a0: "US stocks", a1: "Bonds", a2: "Gold", a3: "Cash",
+      turn: "Turn {n} of {t}", year: "Year {n}", month: "Month {m} of 12", yourPortfolio: "Your portfolio", headlines: "Headlines this year",
+      chartTitle: "Your money vs. two common funds", sYou: "You", sSpx: "S&P 500 fund", sBal: "60/40 fund", sNothing: "Your first mix, untouched",
+      explain: "Blue: a fund that simply holds the S&P 500 (all stocks, 0.05% fee). Purple: a typical balanced fund, 60% stocks and 40% bonds, rebalanced automatically, 0.6% fee (close to the 2024 average for actively managed funds, per Morningstar). Both get your monthly savings and pay the same surprise bills, so the race is fair.",
+      ahead: "You are {x} ahead of the 60/40 fund.", behind: "You are {x} behind the 60/40 fund.", even: "You and the 60/40 fund are even.", chgUp: "Your moves so far (mix changes, crash choices) added {x} compared with keeping your first mix.", chgDown: "Your moves so far (mix changes, crash choices) cost {x} compared with keeping your first mix.", chgNone: "You have kept your first mix so far.",
+      logTitle: "What happened", yourMove: "Your move", save: "Save per month", saveNote: "Added every month, split by your mix.",
+      rebalNote: "Move a slider to change your mix. Selling at a gain costs 15% tax on the gain.",
+      rebalPct: "This changes about {p}% of your money. Selling at a gain costs 15% tax on the gain.",
+      managerLocked: "The star manager picks your mix and charges 1.2% a year. You only choose how much to save.", fire: "Fire the manager",
+      firedLog: "You fired the manager. From now on you use index funds and choose your own mix.",
+      play: "▶ Start", resume: "▶ Continue", pause: "Pause at year end", pausing: "Pausing at year end…", speed: "Speed {x}", calm: "Calm meter", calmNote: "Goes up when you hold or buy during a crash. Goes down when you sell in a panic or chase hype.",
+      putIn: "Money you put in", fees: "Fees paid", taxes: "Taxes paid", forced: "Forced sales (cash ran short)", cashOnHand: "Cash on hand",
+      gained: "{y}: +{x} from the market", lost: "{y}: −{x} from the market", lessonFrom: "Lesson from {y}",
+      logStart: "You start with {x}: {mix}.", logRebal: "{y}: you changed about {p}% of your money.",
+      calmHype: "Calm meter down: you piled into stocks during a hype year.",
+      logYear: "{y}: the market moved your money {s}. You now have {v}.",
+      ev: ["Your car needs a new transmission.", "A medical bill arrives.", "You lose your job for three months.", "The roof starts leaking.", "A family emergency means flying home."],
+      cost: "Cost: {x}.", covered: "Your cash covered it.", short: "Your cash only covered {x}, so you were forced to sell investments.",
+      pWhen: "{y} · month {m}", pTitle: "Stocks have fallen {d}% from their peak.", pText: "Your portfolio is down {x} from its high. The news is terrible and everyone is scared. What do you do?", pText2: "Your monthly savings are hiding the drop for now, but the stocks you own are worth much less. The news is terrible and everyone is scared. What do you do?",
+      pHold: "Hold steady", pHoldD: "Do nothing and keep going.", pSell: "Sell all my stocks", pSellD: "Move everything in stocks to cash. Taxes apply on gains.", pBuy: "Buy more stocks", pBuyD: "Put half of your cash into stocks while prices are low.",
+      logHold: "{y}: stocks were down {d}% and you held steady.", logSell: "{y}: stocks were down {d}% and you sold all your stocks.", logBuy: "{y}: stocks were down {d}% and you bought more.",
+      lessonEyebrow: "Lesson from this year",
+      L_sellT: "Selling in a panic", L_sell: "You sold your stocks when they were down {d}%. By the end of this year, stocks had moved {r} since you sold. Selling locks in the loss, and you now have to guess when to get back in.",
+      L_sellLaterT: "What happened after you sold", L_sellLater: "Since you sold in {y}, stocks have moved {r}. Recoveries often start while the news is still bad.",
+      L_holdT: "Staying the course", L_hold: "Stocks fell {d}% from their peak this year and you didn't sell. People who stayed invested were there for the recovery. Those who sold had to guess when to come back.",
+      L_buyT: "Buying when prices are low", L_buy: "You bought while stocks were down {d}%. Those shares cost less than before the drop. It only pays off if you can wait for the recovery.",
+      L_forcedT: "Why keep an emergency fund", L_forced: "A {x} bill forced you to sell investments. Many planners suggest keeping a few months of expenses in cash, so a bad month in your life doesn't force a sale in a bad month for the market.",
+      L_divT: "Why bonds matter", L_div: "Stocks {s} this year, but bonds {b}. Holding both made the drop smaller.",
+      L_bothT: "When everything falls", L_both: "Stocks {s} and bonds {b} this year, as interest rates rose fast. Mixing assets lowers risk but can't remove it.",
+      L_hypeT: "Hype years", L_hype: "When everyone says something can't lose, prices are often already high. You don't have to act on headlines.",
+      L_feeT: "The cost of fees", L_fee: "So far the 1.2% fee has cost you {x}. It is charged every year, whether the fund does well or not.",
+      L_growT: "Time does the heavy lifting", L_grow: "You have put in {p} of your own money. The rest of your {v}, which is {g}, came from growth.", L_growLow: "You have put in {p} of your own money, and your portfolio is worth {v}, slightly less. Early bad years can do that. Growth usually takes many years to show up, which is why time matters more than timing.",
+      L_dcaT: "Saving every month", L_dca: "You added {x} this year whatever the market did. When prices are low, the same money buys more shares.",
+      L_upT: "A good year", L_up: "Stocks {s} this year. Good years often come right after bad ones, which is why sitting out is risky.",
+      endEyebrow: "Run complete", endTitle: "You finished with {x}.",
+      sumAhead: "You beat the 60/40 fund by {x}.", sumBehind: "The 60/40 fund beat you by {x}.", sumEven: "You ended even with the 60/40 fund.", sumSpx: "The S&P 500 fund ended at {x}.",
+      sumChg: "Your moves compared with keeping your first mix: {s}{x}.",
+      noShort: "You never ran out of cash.", shortN: "Cash ran short {n} time(s), forcing sales.",
+      cardYou: "Your result", cardCalm: "Calm score", calmWords: ["Panic mode", "Jumpy", "Mostly calm", "Rock steady"],
+      learnedTitle: "What you learned", reveal: "The years, revealed", thTurn: "Turn", thYear: "Real year", again: "Play again in shuffled history", menu: "Back to setup",
+      dataNote: "Data: US stocks are the S&P 500 monthly total return from Robert Shiller's data. These are monthly averages, so the deepest daily drops look smaller than they felt. Bonds are estimated from the 10-year Treasury yield. Gold uses World Bank monthly prices. Cash uses approximate yearly T-bill rates. Stock, bond and gold data come from the open 'datasets' project on GitHub (Open Data Commons PDDL license). This is a prototype for learning, with no real money. Taxes are simplified to 15% of realized gains.",
+      scHouse: "Buy a home", scHouseD: "10 years. Start with $10,000, save $500 a month, and have $70,000 for the down payment at the end.",
+      scRetire: "Retire", scRetireD: "23 years. Start with $500,000 and live on $2,500 a month from it. Don't run out.",
+      scBuild: "Build wealth", scBuildD: "25 years. Start with $10,000, save every month, and try to beat a typical 60/40 fund.",
+      startFootX: "Start: {x}.", goalEyebrow: "Your goal", goalLine: "Goal",
+      gHouse: "Have {t} by the end of {y}. Now: {v}.", gRetire: "Live on {w} a month for {n} years without running out. Year {k} of {n}, {v} left.", gBuild: "Beat the 60/40 fund after {n} years. Now: {d}.",
+      autoNote: "The game runs on its own and stops only at important moments. You can move the sliders anytime; changes apply from the next year.",
+      saveFixed: "You save {x} a month in this goal.", wdFixed: "You withdraw {x} a month to live on.", withdrawn: "Money withdrawn to live on",
+      moodStart: "A new era begins. Nobody knows what comes next.", moodBoom: "Last year stocks {r}. Everyone feels like a genius.", moodOk: "Last year stocks {r}. The news is mixed.", moodBad: "Last year stocks {r}. People are nervous.", moodCrash: "Last year stocks {r}. The news is all bad.", moodHype: " A hot investment is everywhere and friends brag about their gains.",
+      mHypeT: "A hype wave is here", mHypeTxt: "Everyone seems to be getting rich. Stocks are {p}% of your money. Do you join in?", oSkip: "Stay with my plan", oSkipD: "Ignore the noise.", oJoin: "Join in", oJoinD: "Move 15% of your money from bonds and cash into stocks.",
+      mDriftT: "Your mix has drifted from your plan", mDriftBig: "Stocks {a}% (plan {b}%)", mDriftUp: "Stocks grew faster than the rest, so you now take more risk than you planned.", mDriftDown: "Stocks fell, so you now hold less in stocks than you planned.",
+      oLeave: "Leave it", oLeaveD: "Keep the mix as it is now.", oRebal: "Rebalance to my plan", oRebalD: "Sell what grew, buy what fell. Taxes apply on gains.",
+      mGoalT: "Two years until you buy the home", mGoalTxt: "Stocks are {p}% of your money. If the market crashes right before you buy, you could fall short.", oKeep: "Keep my mix", oKeepD: "Stay invested for growth.", oSafe: "Move to safety", oSafeD: "10% stocks, 30% bonds, 60% cash. Taxes apply on gains.",
+      mWdT: "Your withdrawals are high for your portfolio", mWdBig: "{p}% a year", mWdTxt: "You take {w} a month, which is {p}% of what is left each year. A common rule of thumb is about 4%. Taking too much in bad years can drain the money.",
+      oWdKeep: "Keep {w}", oWdKeepD: "Live as before.", oWdCut: "Cut to {w}", oWdCutD: "Spend less for now.",
+      logKeep: "{y}: you kept your mix close to the deadline.", logSafe: "{y}: you moved to safety before the purchase.", logWdKeep: "{y}: you kept withdrawing {w} a month.", logCut: "{y}: you cut withdrawals to {w} a month.",
+      logLeave: "{y}: you left stocks at {p}%.", logRebalPlan: "{y}: you rebalanced back to {p}% stocks.", logHypeNo: "{y}: you ignored the hype.", logHypeYes: "{y}: you joined the hype and moved 15% into stocks.",
+      L_hypeNoT: "Ignoring the hype", L_hypeNo: "You stuck to your plan during a hype wave. Hype often ends with a drop, and you don't need to chase it.",
+      L_hypeYesT: "Chasing the hype", L_hypeYes: "You bought more stocks during a hype wave. By the end of the year stocks had {r} since then. Buying because everyone is buying often means buying high.",
+      L_rebalT: "Rebalancing", L_rebal: "You sold some of what grew and bought what lagged, back to your plan. It keeps your risk where you chose it. This time it cost {x} in taxes.",
+      L_driftT: "Risk creeps up", L_drift: "You let stocks grow to {p}% of your money. The next crash will hurt more than your original plan.",
+      L_driftDownT: "Holding less than planned", L_driftDown: "You left stocks at {p}%, below your plan. If markets recover, you'll get less of the rebound.",
+      L_safeT: "Money you need soon", L_safe: "You moved to safety before the purchase. Money you need within a few years usually shouldn't be mostly in stocks, because a crash can hit right before you need it.",
+      L_keepT: "Timing risk", L_keep: "You stayed invested close to your deadline. It can work, but if a crash hits right before you need the money, there's no time to recover.",
+      L_cutT: "Flexible spending", L_cut: "You cut withdrawals to {w} a month while your money was under pressure. Taking less in bad years leaves more to recover.",
+      L_wdKeepT: "Withdrawing in a downturn", L_wdKeep: "You kept withdrawing {w} a month, {p}% a year. Selling investments to live on while prices are low is one of the biggest risks for retirees.",
+      L_retSumT: "Where you stand", L_retSum: "So far you have withdrawn {w} to live on, and {v} is left.",
+      endWin: "Goal reached", endLose: "Goal missed",
+      endWinHouse: "You have {v} for the home.", endLoseHouse: "Short by {x}: you have {v}, the goal was {t}.",
+      endWinRetire: "Your money lasted all {n} years, with {v} left.", endLoseRetire: "Your money ran out in {y}, after {k} of {n} years.",
+      endWinBuild: "You beat the 60/40 fund and finished with {v}.", endLoseBuild: "The 60/40 fund beat you. You finished with {v}.",
+      ranOut: "Ran out in {y}", sumSpxDead: "The S&P 500 fund ran out of money in {y}.", chgNoneEnd: "You kept your first mix the whole time.", takeawayT: "The big idea", noLessons: "No big moments this run.",
+      tkHouse: "Money you need by a fixed date carries timing risk. Lowering stocks as the date gets close is a common way to manage it.",
+      tkRetire: "When you are withdrawing, the order of returns matters: bad years early hurt much more than bad years late. This is called sequence-of-returns risk.",
+      tkBuild: "Over long periods, low costs and staying invested do most of the work.",
+      mixOf: "{p}% {a}"
+    },
+    vi: {
+      tag: "Bản thử · tiền ảo · không phải lời khuyên đầu tư", newGame: "Ván mới",
+      setupEyebrow: "Chuẩn bị ván chơi", startTitle: "Thị trường thật, từng tháng. Một mục tiêu.",
+      startIntro: "Chọn một mục tiêu, rồi đầu tư xuyên qua lịch sử thị trường thật, từng tháng. Game tự chạy và chỉ dừng ở những lúc quan trọng: thị trường sập, cơn sốt, tỷ lệ bị lệch, hạn chót sắp đến. Hai loại quỹ có thật chạy song song với bạn để bạn thấy lựa chọn của mình so ra sao.",
+      step0: "1. Chọn mục tiêu", step1: "2. Chọn chế độ", modeTrue: "Lịch sử thật", modeTrueD: "Các năm thật theo thứ tự, hiện rõ năm. Hợp cho lần chơi đầu.",
+      modeMys: "Thời kỳ bí ẩn", modeMysD: "Cùng các năm đó nhưng giấu năm. Cuối ván mới tiết lộ.",
+      modeShuf: "Lịch sử xáo trộn", modeShufD: "Các năm có thật, xếp ngẫu nhiên, không trùng. Mỗi ván một khác.",
+      step2: "3. Ai chọn danh mục cho bạn?", whoYou: "Bạn tự chọn, dùng quỹ chỉ số", whoYouD: "Phí 0,05% mỗi năm. Bạn tự chọn tỷ lệ và đổi được mỗi năm.",
+      whoStar: "Quỹ “ngôi sao”", whoStarD: "Phí 1,2% mỗi năm. Quỹ tự chọn tỷ lệ, bạn không đổi được. Bạn có thể bỏ quỹ bất cứ lúc nào.",
+      step3: "4. Tỷ lệ ban đầu", styleCons: "Thận trọng", styleConsD: "Chủ yếu trái phiếu. Giảm ít hơn, tăng chậm hơn.",
+      styleBal: "Cân bằng", styleBalD: "Cổ phiếu và trái phiếu xen kẽ.", styleAgg: "Mạo hiểm", styleAggD: "Chủ yếu cổ phiếu. Lên xuống mạnh.",
+      styleCustom: "Tự chỉnh", styleCustomD: "Tự kéo các thanh.",
+      managerMix: "Tỷ lệ của quỹ (bạn không đổi được):", startFoot: "Bắt đầu: $10.000.", begin: "Bắt đầu chơi",
+      cashNote: "Tiền mặt là phần chưa đầu tư. Giảm một khoản đầu tư để có thêm tiền mặt.",
+      a0: "Cổ phiếu Mỹ", a1: "Trái phiếu", a2: "Vàng", a3: "Tiền mặt",
+      turn: "Lượt {n}/{t}", year: "Năm thứ {n}", month: "Tháng {m}/12", yourPortfolio: "Danh mục của bạn", headlines: "Tin nổi bật năm nay",
+      chartTitle: "Tiền của bạn so với hai quỹ phổ biến", sYou: "Bạn", sSpx: "Quỹ S&P 500", sBal: "Quỹ 60/40", sNothing: "Giữ nguyên tỷ lệ ban đầu",
+      explain: "Xanh: quỹ chỉ nắm giữ S&P 500 (100% cổ phiếu, phí 0,05%). Tím: quỹ cân bằng điển hình, 60% cổ phiếu và 40% trái phiếu, tự cân bằng lại, phí 0,6% (gần mức trung bình năm 2024 của quỹ quản lý chủ động, theo Morningstar). Cả hai nhận cùng tiền tiết kiệm hằng tháng và trả cùng hóa đơn bất ngờ như bạn, nên so sánh là công bằng.",
+      ahead: "Bạn đang hơn quỹ 60/40 {x}.", behind: "Bạn đang thua quỹ 60/40 {x}.", even: "Bạn và quỹ 60/40 đang hòa nhau.", chgUp: "Các thay đổi của bạn (đổi tỷ lệ, chọn khi thị trường sập) đã giúp thêm {x} so với giữ nguyên tỷ lệ ban đầu.", chgDown: "Các thay đổi của bạn (đổi tỷ lệ, chọn khi thị trường sập) đã làm mất {x} so với giữ nguyên tỷ lệ ban đầu.", chgNone: "Bạn vẫn đang giữ nguyên tỷ lệ ban đầu.",
+      logTitle: "Diễn biến", yourMove: "Lượt của bạn", save: "Tiết kiệm/tháng", saveNote: "Cộng vào mỗi tháng, chia theo tỷ lệ của bạn.",
+      rebalNote: "Kéo thanh để đổi tỷ lệ. Bán có lời phải đóng thuế 15% trên phần lời.",
+      rebalPct: "Lần này bạn đổi khoảng {p}% số tiền. Bán có lời phải đóng thuế 15% trên phần lời.",
+      managerLocked: "Quỹ ngôi sao chọn tỷ lệ và thu 1,2% mỗi năm. Bạn chỉ chọn số tiền tiết kiệm.", fire: "Bỏ quỹ ngôi sao",
+      firedLog: "Bạn đã bỏ quỹ ngôi sao. Từ giờ bạn dùng quỹ chỉ số và tự chọn tỷ lệ.",
+      play: "▶ Bắt đầu", resume: "▶ Tiếp tục", pause: "Dừng cuối năm", pausing: "Sẽ dừng cuối năm…", speed: "Tốc độ {x}", calm: "Độ bình tĩnh", calmNote: "Tăng khi bạn giữ hoặc mua thêm lúc thị trường sập. Giảm khi bạn bán tháo hoặc chạy theo cơn sốt.",
+      putIn: "Tiền bạn đã bỏ vào", fees: "Phí đã trả", taxes: "Thuế đã trả", forced: "Số lần bị buộc bán (thiếu tiền mặt)", cashOnHand: "Tiền mặt",
+      gained: "{y}: +{x} nhờ thị trường", lost: "{y}: −{x} do thị trường", lessonFrom: "Bài học từ {y}",
+      logStart: "Bạn bắt đầu với {x}: {mix}.", logRebal: "{y}: bạn đổi khoảng {p}% số tiền.",
+      calmHype: "Độ bình tĩnh giảm: bạn dồn tiền vào cổ phiếu giữa cơn sốt.",
+      logYear: "{y}: thị trường làm tiền của bạn {s}. Hiện có {v}.",
+      ev: ["Xe của bạn phải thay hộp số.", "Một hóa đơn y tế bất ngờ.", "Bạn mất việc ba tháng.", "Mái nhà bị dột.", "Việc gia đình khẩn cấp, phải bay về nhà."],
+      cost: "Chi phí: {x}.", covered: "Tiền mặt đủ trả.", short: "Tiền mặt chỉ đủ {x}, nên bạn bị buộc bán bớt khoản đầu tư.",
+      pWhen: "{y} · tháng {m}", pTitle: "Cổ phiếu đã giảm {d}% so với đỉnh.", pText: "Danh mục của bạn đã mất {x} so với lúc cao nhất. Tin tức rất xấu và ai cũng sợ. Bạn làm gì?", pText2: "Tiền tiết kiệm hằng tháng đang che bớt cú giảm, nhưng cổ phiếu bạn đang giữ đã mất giá nhiều. Tin tức rất xấu và ai cũng sợ. Bạn làm gì?",
+      pHold: "Giữ nguyên", pHoldD: "Không làm gì, tiếp tục.", pSell: "Bán hết cổ phiếu", pSellD: "Chuyển toàn bộ cổ phiếu sang tiền mặt. Có lời thì phải đóng thuế.", pBuy: "Mua thêm cổ phiếu", pBuyD: "Dùng một nửa tiền mặt mua cổ phiếu lúc giá thấp.",
+      logHold: "{y}: cổ phiếu giảm {d}% và bạn giữ nguyên.", logSell: "{y}: cổ phiếu giảm {d}% và bạn bán hết cổ phiếu.", logBuy: "{y}: cổ phiếu giảm {d}% và bạn mua thêm.",
+      lessonEyebrow: "Bài học năm nay",
+      L_sellT: "Bán tháo khi hoảng loạn", L_sell: "Bạn bán cổ phiếu khi nó đang giảm {d}%. Đến cuối năm, cổ phiếu đã {r} kể từ lúc bạn bán. Bán ra là chốt lỗ, và giờ bạn phải đoán khi nào nên mua lại.",
+      L_sellLaterT: "Chuyện gì xảy ra sau khi bạn bán", L_sellLater: "Từ lúc bạn bán vào {y}, cổ phiếu đã {r}. Thị trường thường bắt đầu hồi phục khi tin tức vẫn còn xấu.",
+      L_holdT: "Giữ vững", L_hold: "Năm nay cổ phiếu giảm {d}% so với đỉnh và bạn không bán. Người giữ lại thì có mặt khi thị trường hồi phục. Người đã bán thì phải đoán lúc quay lại.",
+      L_buyT: "Mua khi giá thấp", L_buy: "Bạn mua thêm khi cổ phiếu đang giảm {d}%. Số cổ phiếu đó rẻ hơn trước cú giảm. Cách này chỉ có lợi nếu bạn chờ được đến lúc hồi phục.",
+      L_forcedT: "Vì sao cần quỹ dự phòng", L_forced: "Một hóa đơn {x} buộc bạn phải bán khoản đầu tư. Nhiều chuyên gia khuyên giữ vài tháng chi tiêu bằng tiền mặt, để một tháng xui trong đời không bắt bạn bán đúng lúc thị trường xấu.",
+      L_divT: "Vì sao cần trái phiếu", L_div: "Năm nay cổ phiếu {s}, nhưng trái phiếu {b}. Giữ cả hai giúp cú giảm nhẹ hơn.",
+      L_bothT: "Khi mọi thứ cùng giảm", L_both: "Năm nay cổ phiếu {s} và trái phiếu {b}, vì lãi suất tăng rất nhanh. Đa dạng hóa giảm rủi ro nhưng không xóa được rủi ro.",
+      L_hypeT: "Những năm có cơn sốt", L_hype: "Khi ai cũng nói thứ gì đó “không thể thua”, giá thường đã cao rồi. Bạn không cần hành động theo tin tức.",
+      L_feeT: "Cái giá của phí", L_fee: "Đến giờ phí 1,2% đã lấy của bạn {x}. Phí bị trừ mỗi năm, dù quỹ làm tốt hay không.",
+      L_growT: "Thời gian làm phần lớn công việc", L_grow: "Bạn đã tự bỏ vào {p}. Phần còn lại trong {v} của bạn, tức {g}, là tiền lời.", L_growLow: "Bạn đã tự bỏ vào {p}, và danh mục hiện có {v}, ít hơn một chút. Vài năm xấu lúc đầu có thể gây ra điều đó. Tăng trưởng thường cần nhiều năm mới thấy rõ, vì vậy thời gian quan trọng hơn chọn thời điểm.",
+      L_dcaT: "Tiết kiệm đều mỗi tháng", L_dca: "Năm nay bạn bỏ vào {x} bất kể thị trường ra sao. Khi giá thấp, cùng số tiền đó mua được nhiều cổ phiếu hơn.",
+      L_upT: "Một năm tốt", L_up: "Năm nay cổ phiếu {s}. Năm tốt thường đến ngay sau năm xấu, nên đứng ngoài thị trường rất dễ bỏ lỡ.",
+      endEyebrow: "Kết thúc ván", endTitle: "Bạn kết thúc với {x}.",
+      sumAhead: "Bạn thắng quỹ 60/40 {x}.", sumBehind: "Quỹ 60/40 thắng bạn {x}.", sumEven: "Bạn hòa với quỹ 60/40.", sumSpx: "Quỹ S&P 500 kết thúc với {x}.",
+      sumChg: "Các thay đổi của bạn so với giữ nguyên tỷ lệ ban đầu: {s}{x}.",
+      noShort: "Bạn chưa bao giờ hết tiền mặt.", shortN: "Có {n} lần thiếu tiền mặt và phải bán.",
+      cardYou: "Kết quả của bạn", cardCalm: "Điểm bình tĩnh", calmWords: ["Hoảng loạn", "Hơi nóng vội", "Khá bình tĩnh", "Vững như đá"],
+      learnedTitle: "Những bài học của bạn", reveal: "Tiết lộ các năm", thTurn: "Lượt", thYear: "Năm thật", again: "Chơi lại với lịch sử xáo trộn", menu: "Về màn chuẩn bị",
+      dataNote: "Dữ liệu: cổ phiếu Mỹ là tổng lợi nhuận hằng tháng của S&P 500 theo dữ liệu của Robert Shiller. Đây là giá trung bình tháng, nên các cú giảm sâu nhất trong ngày trông nhẹ hơn thực tế. Trái phiếu được ước tính từ lợi suất trái phiếu chính phủ Mỹ 10 năm. Vàng theo giá hằng tháng của Ngân hàng Thế giới. Tiền mặt dùng lãi suất tín phiếu gần đúng theo năm. Dữ liệu cổ phiếu, trái phiếu và vàng lấy từ dự án mở “datasets” trên GitHub (giấy phép Open Data Commons PDDL). Đây là bản thử để học, không dùng tiền thật. Thuế được đơn giản hóa thành 15% trên phần lời đã bán.",
+      scHouse: "Mua nhà", scHouseD: "10 năm. Bắt đầu với $10.000, tiết kiệm $500 mỗi tháng, và cần có $70.000 tiền trả trước vào cuối năm thứ 10.",
+      scRetire: "Nghỉ hưu", scRetireD: "23 năm. Bắt đầu với $500.000 và rút $2.500 mỗi tháng để sống. Đừng để cạn tiền.",
+      scBuild: "Tích lũy", scBuildD: "25 năm. Bắt đầu với $10.000, tiết kiệm mỗi tháng, và cố thắng một quỹ 60/40 điển hình.",
+      startFootX: "Bắt đầu: {x}.", goalEyebrow: "Mục tiêu", goalLine: "Mục tiêu",
+      gHouse: "Có {t} vào cuối {y}. Hiện có: {v}.", gRetire: "Rút {w}/tháng trong {n} năm mà không cạn tiền. Năm {k}/{n}, còn {v}.", gBuild: "Thắng quỹ 60/40 sau {n} năm. Hiện tại: {d}.",
+      autoNote: "Game tự chạy và chỉ dừng ở những lúc quan trọng. Bạn có thể kéo thanh bất cứ lúc nào; thay đổi áp dụng từ năm sau.",
+      saveFixed: "Trong tình huống này bạn tiết kiệm {x} mỗi tháng.", wdFixed: "Bạn rút {x} mỗi tháng để sống.", withdrawn: "Tổng tiền đã rút để sống",
+      moodStart: "Một giai đoạn mới bắt đầu. Không ai biết trước điều gì.", moodBoom: "Năm ngoái cổ phiếu {r}. Ai cũng thấy mình là thiên tài.", moodOk: "Năm ngoái cổ phiếu {r}. Tin tức lẫn lộn.", moodBad: "Năm ngoái cổ phiếu {r}. Nhiều người lo lắng.", moodCrash: "Năm ngoái cổ phiếu {r}. Báo chí toàn tin xấu.", moodHype: " Một khoản đầu tư “nóng” xuất hiện khắp nơi, bạn bè khoe lãi mỗi ngày.",
+      mHypeT: "Một cơn sốt đang lan rộng", mHypeTxt: "Ai cũng có vẻ đang giàu lên. Cổ phiếu đang chiếm {p}% tiền của bạn. Bạn có nhảy vào không?", oSkip: "Giữ kế hoạch", oSkipD: "Bỏ qua tin đồn.", oJoin: "Nhảy vào", oJoinD: "Chuyển 15% số tiền từ trái phiếu và tiền mặt sang cổ phiếu.",
+      mDriftT: "Tỷ lệ đã lệch khỏi kế hoạch", mDriftBig: "Cổ phiếu {a}% (kế hoạch {b}%)", mDriftUp: "Cổ phiếu tăng nhanh hơn phần còn lại, nên giờ bạn chịu rủi ro nhiều hơn dự định.", mDriftDown: "Cổ phiếu giảm, nên giờ bạn nắm ít cổ phiếu hơn dự định.",
+      oLeave: "Để nguyên", oLeaveD: "Giữ tỷ lệ như hiện tại.", oRebal: "Cân bằng lại theo kế hoạch", oRebalD: "Bán phần đã tăng, mua phần đã giảm. Có lời thì đóng thuế.",
+      mGoalT: "Còn 2 năm là đến ngày mua nhà", mGoalTxt: "Cổ phiếu đang chiếm {p}% tiền của bạn. Nếu thị trường sập ngay trước ngày mua, bạn có thể không đủ tiền.", oKeep: "Giữ tỷ lệ", oKeepD: "Tiếp tục đầu tư để tăng trưởng.", oSafe: "Chuyển sang an toàn", oSafeD: "10% cổ phiếu, 30% trái phiếu, 60% tiền mặt. Có lời thì đóng thuế.",
+      mWdT: "Tiền rút đang quá cao so với danh mục", mWdBig: "{p}% mỗi năm", mWdTxt: "Bạn rút {w} mỗi tháng, tức {p}% số tiền còn lại mỗi năm. Một quy tắc phổ biến là khoảng 4%. Rút quá nhiều trong những năm xấu có thể làm cạn tiền.",
+      oWdKeep: "Giữ mức {w}", oWdKeepD: "Sống như cũ.", oWdCut: "Giảm còn {w}", oWdCutD: "Chi tiêu ít lại trong thời gian này.",
+      logKeep: "{y}: bạn giữ tỷ lệ dù đã gần hạn.", logSafe: "{y}: bạn chuyển sang an toàn trước ngày mua.", logWdKeep: "{y}: bạn vẫn rút {w} mỗi tháng.", logCut: "{y}: bạn giảm tiền rút còn {w} mỗi tháng.",
+      logLeave: "{y}: bạn để cổ phiếu ở mức {p}%.", logRebalPlan: "{y}: bạn cân bằng lại về {p}% cổ phiếu.", logHypeNo: "{y}: bạn bỏ qua cơn sốt.", logHypeYes: "{y}: bạn nhảy vào cơn sốt, chuyển 15% sang cổ phiếu.",
+      L_hypeNoT: "Bỏ qua cơn sốt", L_hypeNo: "Bạn giữ kế hoạch giữa cơn sốt. Cơn sốt thường kết thúc bằng một cú giảm, và bạn không cần chạy theo nó.",
+      L_hypeYesT: "Chạy theo cơn sốt", L_hypeYes: "Bạn mua thêm cổ phiếu giữa cơn sốt. Từ đó đến cuối năm cổ phiếu đã {r}. Mua vì ai cũng mua thường là mua giá cao.",
+      L_rebalT: "Cân bằng lại", L_rebal: "Bạn bán bớt phần đã tăng và mua phần tụt lại, trở về kế hoạch. Việc này giữ rủi ro ở mức bạn chọn. Lần này tốn {x} tiền thuế.",
+      L_driftT: "Rủi ro tăng dần", L_drift: "Bạn để cổ phiếu chiếm {p}% tiền của bạn. Lần sập tới sẽ đau hơn so với kế hoạch ban đầu.",
+      L_driftDownT: "Nắm ít hơn kế hoạch", L_driftDown: "Bạn để cổ phiếu ở mức {p}%, thấp hơn kế hoạch. Nếu thị trường hồi phục, bạn sẽ hưởng ít hơn.",
+      L_safeT: "Tiền sắp cần dùng", L_safe: "Bạn chuyển sang an toàn trước ngày mua. Tiền cần dùng trong vài năm tới thường không nên để phần lớn vào cổ phiếu, vì cú sập có thể đến đúng lúc bạn cần tiền.",
+      L_keepT: "Rủi ro thời điểm", L_keep: "Bạn tiếp tục đầu tư khi đã gần hạn. Có thể vẫn ổn, nhưng nếu thị trường sập ngay trước lúc cần tiền thì không còn thời gian hồi phục.",
+      L_cutT: "Chi tiêu linh hoạt", L_cut: "Bạn giảm tiền rút còn {w} mỗi tháng khi tiền đang bị áp lực. Rút ít hơn trong năm xấu giúp còn nhiều tiền hơn để hồi phục.",
+      L_wdKeepT: "Rút tiền lúc thị trường xấu", L_wdKeep: "Bạn vẫn rút {w} mỗi tháng, tức {p}% mỗi năm. Phải bán tài sản để sống khi giá đang thấp là một trong những rủi ro lớn nhất của người nghỉ hưu.",
+      L_retSumT: "Tình hình hiện tại", L_retSum: "Đến giờ bạn đã rút {w} để sống, và còn lại {v}.",
+      endWin: "Đạt mục tiêu", endLose: "Chưa đạt mục tiêu",
+      endWinHouse: "Bạn có {v} để mua nhà.", endLoseHouse: "Thiếu {x}: bạn có {v}, mục tiêu là {t}.",
+      endWinRetire: "Tiền của bạn đủ dùng cả {n} năm, còn lại {v}.", endLoseRetire: "Bạn hết tiền vào {y}, sau {k}/{n} năm.",
+      endWinBuild: "Bạn thắng quỹ 60/40 và kết thúc với {v}.", endLoseBuild: "Quỹ 60/40 thắng bạn. Bạn kết thúc với {v}.",
+      ranOut: "Hết tiền vào {y}", sumSpxDead: "Quỹ S&P 500 hết tiền vào {y}.", chgNoneEnd: "Bạn giữ nguyên tỷ lệ ban đầu suốt ván.", takeawayT: "Ý chính", noLessons: "Ván này không có khoảnh khắc lớn nào.",
+      tkHouse: "Tiền cần dùng vào một ngày cố định có rủi ro thời điểm. Giảm cổ phiếu khi gần đến ngày đó là cách phổ biến để kiểm soát.",
+      tkRetire: "Khi đang rút tiền, thứ tự lãi lỗ rất quan trọng: năm xấu ở đầu gây hại nhiều hơn năm xấu ở cuối. Đây gọi là rủi ro trình tự lợi nhuận.",
+      tkBuild: "Trong thời gian dài, chi phí thấp và kiên trì đầu tư làm phần lớn công việc.",
+      mixOf: "{p}% {a}"
+    }
+  };
+  var YEARS = [
+    { y: 1998, en: ["Russia defaults and a giant hedge fund nearly collapses. Stocks drop hard in late summer.", "A country defaults and a giant investment fund nearly collapses. Stocks drop hard in late summer."], vi: ["Nga vỡ nợ và một quỹ đầu cơ khổng lồ suýt sụp đổ. Cổ phiếu giảm mạnh cuối hè.", "Một quốc gia vỡ nợ và một quỹ đầu tư khổng lồ suýt sụp đổ. Cổ phiếu giảm mạnh cuối hè."] },
+    { y: 1999, hype: true, en: ["Dot-com mania: new internet stocks double on their first day of trading.", "Tech mania: new tech stocks double on their first day of trading."], vi: ["Cơn sốt dot-com: cổ phiếu Internet mới lên sàn tăng gấp đôi ngay ngày đầu.", "Cơn sốt công nghệ: cổ phiếu công nghệ mới lên sàn tăng gấp đôi ngay ngày đầu."] },
+    { y: 2000, hype: true, en: ["Internet stocks are the hottest thing on Earth. Everyone says this time is different.", "Tech stocks are the hottest thing around. Everyone says this time is different."], vi: ["Cổ phiếu Internet đang nóng nhất thế giới. Ai cũng nói lần này sẽ khác.", "Cổ phiếu công nghệ đang cực nóng. Ai cũng nói lần này sẽ khác."] },
+    { y: 2001, en: ["The dot-com bubble keeps deflating, then the September 11 attacks shake markets.", "Tech keeps sliding, then a national shock rattles markets."], vi: ["Bong bóng dot-com tiếp tục xẹp, rồi vụ tấn công 11/9 làm thị trường rung chuyển.", "Công nghệ tiếp tục trượt dốc, rồi một cú sốc quốc gia làm thị trường chao đảo."] },
+    { y: 2002, en: ["Accounting scandals at giant companies. Stocks fall for a third straight year.", "Corporate fraud scandals everywhere. Stocks fall for a third straight year."], vi: ["Bê bối kế toán ở các tập đoàn lớn. Cổ phiếu giảm năm thứ ba liên tiếp.", "Bê bối gian lận doanh nghiệp khắp nơi. Cổ phiếu giảm năm thứ ba liên tiếp."] },
+    { y: 2003, en: ["War begins in Iraq. Hardly anyone wants to touch stocks.", "War dominates the news. Hardly anyone wants to touch stocks."], vi: ["Chiến tranh Iraq bắt đầu. Hầu như không ai muốn mua cổ phiếu.", "Chiến tranh tràn ngập tin tức. Hầu như không ai muốn mua cổ phiếu."] },
+    { y: 2004, en: ["The economy is recovering and interest rates start to rise.", "The economy is recovering and interest rates start to rise."], vi: ["Kinh tế đang hồi phục và lãi suất bắt đầu tăng.", "Kinh tế đang hồi phục và lãi suất bắt đầu tăng."] },
+    { y: 2005, hype: true, en: ["Home prices are soaring. Your neighbor is flipping houses.", "Home prices are soaring. Your neighbor is flipping houses."], vi: ["Giá nhà tăng vọt. Hàng xóm bạn đang lướt sóng nhà đất.", "Giá nhà tăng vọt. Hàng xóm bạn đang lướt sóng nhà đất."] },
+    { y: 2006, hype: true, en: ["The housing boom peaks. A can't-miss real estate fund is advertised everywhere.", "Property prices peak. A can't-miss real estate fund is advertised everywhere."], vi: ["Cơn sốt nhà đất lên đỉnh. Quảng cáo quỹ bất động sản “không thể thua” ở khắp nơi.", "Giá bất động sản lên đỉnh. Quảng cáo quỹ bất động sản “không thể thua” ở khắp nơi."] },
+    { y: 2007, en: ["Subprime mortgage lenders start failing. Stocks still near record highs.", "Some mortgage lenders start failing. Stocks still near record highs."], vi: ["Các công ty cho vay thế chấp dưới chuẩn bắt đầu sụp đổ. Cổ phiếu vẫn gần mức cao kỷ lục.", "Một số công ty cho vay mua nhà bắt đầu sụp đổ. Cổ phiếu vẫn gần mức cao kỷ lục."] },
+    { y: 2008, en: ["A major Wall Street bank collapses. Panic spreads around the world.", "A major bank collapses. Panic spreads around the world."], vi: ["Một ngân hàng lớn ở Phố Wall sụp đổ. Hoảng loạn lan khắp thế giới.", "Một ngân hàng lớn sụp đổ. Hoảng loạn lan khắp thế giới."] },
+    { y: 2009, en: ["Markets hit bottom in March. Almost everyone is too scared to buy.", "Markets hit bottom early in the year. Almost everyone is too scared to buy."], vi: ["Thị trường chạm đáy vào tháng 3. Gần như ai cũng sợ không dám mua.", "Thị trường chạm đáy đầu năm. Gần như ai cũng sợ không dám mua."] },
+    { y: 2010, en: ["A flash crash wipes out billions in minutes, then bounces back.", "A sudden crash in minutes, then a bounce back."], vi: ["Một cú sập chớp nhoáng xóa sạch hàng tỷ đô trong vài phút, rồi bật lại.", "Một cú sập trong vài phút, rồi bật lại."] },
+    { y: 2011, en: ["The US credit rating is downgraded. Europe's debt crisis deepens.", "The government's credit rating is cut. A debt crisis spreads overseas."], vi: ["Mỹ bị hạ bậc tín nhiệm. Khủng hoảng nợ châu Âu trầm trọng hơn.", "Chính phủ bị hạ bậc tín nhiệm. Khủng hoảng nợ lan ra nước ngoài."] },
+    { y: 2012, en: ["Experts call stocks dead money. Bonds are the only safe place, they say.", "Experts call stocks dead money. Bonds are the only safe place, they say."], vi: ["Chuyên gia nói cổ phiếu là “tiền chết”. Họ bảo chỉ trái phiếu là an toàn.", "Chuyên gia nói cổ phiếu là “tiền chết”. Họ bảo chỉ trái phiếu là an toàn."] },
+    { y: 2013, en: ["Stocks climb all year. Gold crashes.", "Stocks climb all year. Gold crashes."], vi: ["Cổ phiếu tăng suốt năm. Vàng lao dốc.", "Cổ phiếu tăng suốt năm. Vàng lao dốc."] },
+    { y: 2014, en: ["Oil prices collapse by half.", "Oil prices collapse by half."], vi: ["Giá dầu giảm một nửa.", "Giá dầu giảm một nửa."] },
+    { y: 2015, en: ["Fears about China's slowdown. A choppy, going-nowhere year.", "Fears about a big economy slowing down. A choppy, going-nowhere year."], vi: ["Lo ngại kinh tế Trung Quốc chậm lại. Một năm lình xình, đi ngang.", "Lo ngại một nền kinh tế lớn chậm lại. Một năm lình xình, đi ngang."] },
+    { y: 2016, en: ["A surprise election result. Markets were supposed to tank. They rally.", "A surprise election result. Markets were supposed to tank. They rally."], vi: ["Kết quả bầu cử bất ngờ. Ai cũng tưởng thị trường sẽ sập, nhưng nó lại tăng.", "Kết quả bầu cử bất ngờ. Ai cũng tưởng thị trường sẽ sập, nhưng nó lại tăng."] },
+    { y: 2017, hype: true, en: ["Bitcoin mania. Your cousin says index funds are for losers.", "A digital currency mania. Your cousin says index funds are for losers."], vi: ["Cơn sốt Bitcoin. Anh họ bạn nói quỹ chỉ số là dành cho kẻ thua cuộc.", "Cơn sốt tiền số. Anh họ bạn nói quỹ chỉ số là dành cho kẻ thua cuộc."] },
+    { y: 2018, en: ["Trade war fears. Stocks drop sharply in December.", "Trade war fears. Stocks drop sharply at year end."], vi: ["Lo sợ chiến tranh thương mại. Cổ phiếu giảm mạnh vào tháng 12.", "Lo sợ chiến tranh thương mại. Cổ phiếu giảm mạnh cuối năm."] },
+    { y: 2019, en: ["A recession is predicted again. It doesn't come.", "A recession is predicted again. It doesn't come."], vi: ["Lại có dự báo suy thoái. Nhưng nó không đến.", "Lại có dự báo suy thoái. Nhưng nó không đến."] },
+    { y: 2020, en: ["A pandemic shuts the world down in March.", "A global health crisis shuts everything down in spring."], vi: ["Đại dịch khiến cả thế giới đóng cửa vào tháng 3.", "Khủng hoảng y tế toàn cầu khiến mọi thứ đóng cửa vào mùa xuân."] },
+    { y: 2021, hype: true, en: ["Meme stocks and crypto soar. Your coworker quit to day-trade.", "Meme stocks and crypto soar. Your coworker quit to day-trade."], vi: ["Cổ phiếu “meme” và tiền số tăng vọt. Đồng nghiệp bạn nghỉ việc để lướt sóng.", "Cổ phiếu “meme” và tiền số tăng vọt. Đồng nghiệp bạn nghỉ việc để lướt sóng."] },
+    { y: 2022, en: ["Inflation hits a 40-year high. Interest rates jump.", "Inflation hits a 40-year high. Interest rates jump."], vi: ["Lạm phát cao nhất 40 năm. Lãi suất tăng vọt.", "Lạm phát cao nhất 40 năm. Lãi suất tăng vọt."] }
+  ];
+  var COLORS = ["#F2B33D", "#5CC8FF", "#C9B27C", "#9EE6B4"], FEE_ON = [true, true, false, false], CASH = 3, NA = 4;
+  var PRESETS = { cons: [25, 60, 5, 10], bal: [55, 35, 0, 10], agg: [85, 10, 0, 5] };
+  var STAR_MIX = [65, 30, 0, 5], INDEX_FEE = 0.0005, BAL_FEE = 0.006, SPX_W = [1, 0, 0, 0], BAL_W = [0.6, 0.4, 0, 0], STAR_FEE = 0.012, TAX = 0.15, START = 10000, PANIC_DD = 0.15;
+  var MONTH_MS = 220, SPEEDS = [1, 3], speedI = 0, SAFE_W = [0.1, 0.3, 0, 0.6];
+  var SCEN = { house: { n: 10, first: 1, start: 10000, save: 500, target: 70000 }, retire: { n: 23, first: 2, start: 500000, withdraw: 2500 }, build: { n: 25, first: 0, start: 10000 } };
+  var lang = "vi";
+  try { var saved = localStorage.getItem("mtm-lang"); if (saved === "en" || saved === "vi") lang = saved; else if (!/^vi/i.test(navigator.language || "")) lang = "en"; } catch (e) {}
+  var setup = { sc: "house", mode: "mystery", who: "you", style: "bal", mix: PRESETS.bal.slice() };
+  var G = null;
+
+  function $(id) { return document.getElementById(id); }
+  function t(key, vars) { var s = TXT[lang][key]; if (vars) Object.keys(vars).forEach(function (k) { s = s.split("{" + k + "}").join(vars[k]); }); return s; }
+  function money(v) { var neg = v < 0; v = Math.abs(v); var s = v >= 1e6 ? (v / 1e6).toFixed(2).replace(".", lang === "vi" ? "," : ".") + "M" : Math.round(v).toLocaleString(lang === "vi" ? "vi-VN" : "en-US"); return (neg ? "−" : "") + "$" + s; }
+  function pct(v) { var p = Math.round(v * 100); return (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p) + "%"; }
+  function moved(v) { return lang === "vi" ? (v >= 0 ? "tăng " : "giảm ") + Math.abs(Math.round(v * 100)) + "%" : (v >= 0 ? "rose " : "fell ") + Math.abs(Math.round(v * 100)) + "%"; }
+  function norm(mix) { var s = mix.reduce(function (a, b) { return a + b; }, 0); return s === 0 ? [0, 0, 0, 1] : mix.map(function (x) { return x / s; }); }
+  function total(h) { return h.reduce(function (a, b) { return a + b; }, 0); }
+  function rand() { G.seed = (G.seed * 1664525 + 1013904223) % 4294967296; return G.seed / 4294967296; }
+  function mixText(w) { return w.map(function (x, i) { return x > 0.001 ? t("mixOf", { p: Math.round(x * 100), a: t("a" + i) }) : null; }).filter(Boolean).join(", "); }
+  function roundMix(w) { var m = w.map(function (x) { return Math.round(x * 100); }), d = 100 - m.reduce(function (a, b) { return a + b; }, 0), big = m.indexOf(Math.max.apply(null, m)); m[big] += d; return m; }
+  function ret(gm) { return [M.S[gm] / 100, M.B[gm] / 100, M.G[gm] / 100, M.C[gm] / 100]; }
+
+  // ---------- language ----------
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
+    document.querySelectorAll(".lang button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false"); });
+    buildSliders($("startSliders"), setup.mix, onStartMix, "s-", false); paintStart();
+    if (G) { buildSliders($("gameSliders"), G.mix, onGameInput, "g-", G.manager); G.log = G.logF.map(function (f) { return f(); }); paintLog(); if (!$("game").hidden && !G.running) render(); if (!$("end").hidden) finish(); }
+  }
+  document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { lang = b.getAttribute("data-lang"); try { localStorage.setItem("mtm-lang", lang); } catch (e) {} applyLang(); }); });
+
+  // ---------- sliders ----------
+  function buildSliders(container, mix, onChange, prefix, locked) {
+    container.innerHTML = "";
+    mix.forEach(function (_, i) {
+      var row = document.createElement("div"); row.className = "slider";
+      var id = prefix + i, isCash = i === CASH;
+      row.innerHTML = '<label for="' + id + '"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + COLORS[i] + ';margin-right:6px"></span>' + t("a" + i) + '</label><input type="range" id="' + id + '" min="0" max="100" step="1" value="' + mix[i] + '"' + (isCash || locked ? " disabled" : "") + '><output for="' + id + '"></output>';
+      container.appendChild(row);
+      if (isCash && !locked) { var note = document.createElement("div"); note.className = "small muted"; note.textContent = t("cashNote"); container.appendChild(note); }
+      row.querySelector("input").addEventListener("input", function (e) { setShare(mix, i, +e.target.value); container.querySelectorAll("input").forEach(function (inp, j) { inp.value = mix[j]; }); onChange(); });
+    });
+    paintOutputs(container, mix);
+  }
+  function setShare(mix, i, v) { if (i === CASH) return; v = Math.max(0, Math.min(Math.round(v), mix[i] + mix[CASH])); mix[CASH] += mix[i] - v; mix[i] = v; }
+  function paintOutputs(container, mix) { var w = norm(mix); container.querySelectorAll("output").forEach(function (o, i) { o.textContent = Math.round(w[i] * 100) + "%"; }); }
+  function paintBar(bar, mix) { var w = norm(mix); bar.innerHTML = w.map(function (x, i) { return x > 0 ? '<span style="width:' + (x * 100) + '%;background:' + COLORS[i] + '"></span>' : ""; }).join(""); }
+
+  // ---------- setup ----------
+  function choose(groupId, cb) { $(groupId).querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { pick(groupId, b.getAttribute("data-v")); cb(b.getAttribute("data-v")); }); }); }
+  function pick(groupId, v) { $(groupId).querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-v") === v ? "true" : "false"); }); }
+  choose("modeChoice", function (v) { setup.mode = v; });
+  choose("scChoice", function (v) { setup.sc = v; paintStart(); });
+  choose("whoChoice", function (v) { setup.who = v; paintStart(); });
+  choose("styleChoice", function (v) { setup.style = v; if (PRESETS[v]) { setup.mix = PRESETS[v].slice(); buildSliders($("startSliders"), setup.mix, onStartMix, "s-", false); } paintStart(); });
+  function onStartMix() { if (setup.style !== "custom") { setup.style = "custom"; pick("styleChoice", "custom"); } paintStart(); }
+  function paintStart() {
+    var star = setup.who === "star";
+    $("youSetup").hidden = star; $("starSetup").hidden = !star;
+    $("starMixText").textContent = mixText(norm(STAR_MIX));
+    paintOutputs($("startSliders"), setup.mix); paintBar($("startMix"), star ? STAR_MIX : setup.mix);
+    $("startFoot").textContent = t("startFootX", { x: money(SCEN[setup.sc].start) });
+  }
+  function show(which) { ["start", "game", "end"].forEach(function (s) { $(s).hidden = s !== which; }); window.scrollTo(0, 0); }
+
+  // ---------- portfolios ----------
+  function mkP(w, fee, start) { var h = w.map(function (x) { return x * start; }); return { h: h, bs: h.slice(), fee: fee, tax: 0, fees: 0 }; }
+  function weights(P) { var s = total(P.h); return s > 0 ? P.h.map(function (x) { return x / s; }) : [0, 0, 0, 1]; }
+  function sellP(P, i, amt) {
+    if (amt <= 0 || P.h[i] <= 0) return 0;
+    amt = Math.min(amt, P.h[i]);
+    var bsSold = P.bs[i] * (amt / P.h[i]), gain = amt - bsSold, tax = gain > 0 && i !== CASH ? gain * TAX : 0;
+    P.h[i] -= amt; P.bs[i] -= bsSold; P.tax += tax;
+    return amt - tax;
+  }
+  function buyP(P, i, amt) { if (amt > 0) { P.h[i] += amt; P.bs[i] += amt; } }
+  function moveP(P, from, to, amt) { buyP(P, to, sellP(P, from, amt)); }
+  function payBill(P, bill) {
+    var fromCash = Math.min(P.h[CASH], bill); P.h[CASH] -= fromCash; P.bs[CASH] = Math.min(P.bs[CASH], P.h[CASH]);
+    var still = bill - fromCash;
+    for (var r = 0; r < 6 && still > 0.5; r++) {
+      var inv = P.h[0] + P.h[1] + P.h[2]; if (inv <= 0) break;
+      var want = Math.min(still, inv), share = [P.h[0] / inv, P.h[1] / inv, P.h[2] / inv];
+      for (var i = 0; i < 3; i++) still -= sellP(P, i, want * share[i]);
+    }
+    return { fromCash: fromCash, short: bill - fromCash };
+  }
+  // A fund rebalances inside itself; the holder owes no tax on that.
+  function fundRebal(P, w) { var tot = total(P.h), bt = total(P.bs); P.h = w.map(function (x) { return x * tot; }); P.bs = w.map(function (x) { return x * bt; }); }
+  function stepP(P, gm, add, tgt) {
+    if (add > 0) { var w = tgt || weights(P); w.forEach(function (x, i) { buyP(P, i, add * x); }); }
+    var r = ret(gm), before = total(P.h);
+    P.h = P.h.map(function (v, i) { var nv = v * (1 + r[i]), f = FEE_ON[i] ? P.fee / 12 : 0; P.fees += nv * f; return nv * (1 - f); });
+    return total(P.h) - before;
+  }
+
+  // ---------- game ----------
+  function yearName(i) { return G.mode === "true" ? String(YEARS[G.years[i]].y) : t("year", { n: i + 1 }); }
+  function flowNow() { var sc = SCEN[G.sc]; return sc.withdraw ? -G.withdraw : sc.save ? sc.save : G.save; }
+
+  function newGame(mode) {
+    var star = setup.who === "star", start = star ? STAR_MIX.slice() : setup.mix.slice(), w = norm(start), sc = SCEN[setup.sc];
+    G = { seed: Math.floor(Math.random() * 4294967296), mode: mode, sc: setup.sc, manager: star, turn: 0, dirty: false, calm: 70, forced: 0, putIn: sc.start, start: sc.start,
+      log: [], logF: [], lessons: [], lessonSeen: {}, running: false, auto: false, pauseReq: false, idx: 1, idxPeak: 1, lastPanicDD: 0, sales: [],
+      target: w.slice(), lastDriftT: -9, lastHypeT: -9, lastWdT: -9, goalAsked: false, withdraw: sc.withdraw || 0, withdrawn: 0, dead: null, fundDead: {}, lastLesson: null };
+    if (mode === "shuffled") { var p = YEARS.map(function (_, i) { return i; }); for (var i = p.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)), tmp = p[i]; p[i] = p[j]; p[j] = tmp; } G.years = p.slice(0, sc.n); }
+    else G.years = YEARS.map(function (_, i) { return i; }).slice(sc.first, sc.first + sc.n);
+    G.startMix = w; G.mix = start.slice();
+    G.you = mkP(w, star ? STAR_FEE : INDEX_FEE, sc.start); G.twin = mkP(w, G.you.fee, sc.start); G.spx = mkP(SPX_W, INDEX_FEE, sc.start); G.bal = mkP(BAL_W, BAL_FEE, sc.start);
+    G.hist = [{ you: sc.start, b: sc.start, s: sc.start, f: sc.start }];
+    G.save = +$("saveSlider").value;
+    buildSliders($("gameSliders"), G.mix, onGameInput, "g-", star);
+    $("lessonBox").hidden = true; $("eventBox").hidden = true; $("deltaLabel").className = "delta";
+    $("saveBox").hidden = !!(sc.save || sc.withdraw); $("flowFixed").hidden = !(sc.save || sc.withdraw);
+    addLog(function () { return t("logStart", { x: money(sc.start), mix: mixText(w) }); });
+    paintLog(); paintRunBtn(); show("game"); render();
+  }
+  function onGameInput() { G.dirty = true; onGameMix(); }
+  function onGameMix() {
+    paintOutputs($("gameSliders"), G.mix); paintBar($("gameMix"), G.mix);
+    var cur = weights(G.you), tgt = norm(G.mix), turn = G.dirty ? tgt.reduce(function (s, x, i) { return s + Math.abs(x - cur[i]); }, 0) / 2 : 0;
+    $("rebalanceNote").textContent = G.manager ? "" : (turn > 0.01 ? t("rebalPct", { p: Math.round(turn * 100) }) : t("rebalNote"));
+  }
+  function addLog(f) { G.logF.unshift(f); G.log.unshift(f()); paintLog(); }
+  function paintLog() { $("log").innerHTML = G.log.slice(0, 40).map(function (s) { return "<div>" + s + "</div>"; }).join(""); }
+
+  // ---------- run controls ----------
+  function paintRunBtn() {
+    var b = $("playBtn");
+    if (!G) return;
+    if (G.auto && G.pauseReq) { b.textContent = t("pausing"); b.disabled = true; }
+    else if (G.auto) { b.textContent = t("pause"); b.disabled = false; }
+    else { b.textContent = G.turn === 0 && !G.running ? t("play") : t("resume"); b.disabled = G.running; }
+    $("speedBtn").textContent = t("speed", { x: "x" + SPEEDS[speedI] });
+  }
+  function onRunBtn() {
+    if (!G) return;
+    if (G.auto) { G.pauseReq = true; paintRunBtn(); return; }
+    G.auto = true; G.pauseReq = false; paintRunBtn();
+    if (!G.running) playYear();
+  }
+  function monthMs() { return MONTH_MS / SPEEDS[speedI]; }
+  function scheduleNext(gap) {
+    var g = G;
+    setTimeout(function () { if (G !== g || !G.auto || G.running) return; playYear(); }, gap / SPEEDS[speedI]);
+  }
+
+  // ---------- portfolios: shared moves ----------
+  function rebalTo(P, tgt) {
+    var cur = weights(P), turnover = tgt.reduce(function (s, x, i) { return s + Math.abs(x - cur[i]); }, 0) / 2, tax0 = P.tax;
+    if (turnover <= 0.005) return { turnover: 0, tax: 0 };
+    var tot = total(P.h), raised = 0;
+    P.h.forEach(function (v, i) { var want = tgt[i] * tot; if (v > want) raised += sellP(P, i, v - want); });
+    var need = P.h.map(function (v, i) { return Math.max(0, tgt[i] * tot - v); }), needT = total(need);
+    need.forEach(function (n, i) { if (needT > 0) buyP(P, i, raised * n / needT); });
+    return { turnover: turnover, tax: P.tax - tax0 };
+  }
+  function resetSliders() { G.mix = roundMix(weights(G.you)); G.dirty = false; buildSliders($("gameSliders"), G.mix, onGameInput, "g-", G.manager); onGameMix(); }
+
+  // ---------- one year ----------
+  function playYear() {
+    if (G.running || G.dead || G.turn >= G.years.length) return;
+    var Y = G.turn, yi = G.years[Y], yn = yearName(Y), tgt = norm(G.mix);
+    G.running = true; paintRunBtn();
+    $("eventBox").hidden = true; $("deltaLabel").className = "delta";
+    if (G.dirty && !G.manager) {
+      var cur0 = weights(G.you)[0], r = rebalTo(G.you, tgt);
+      if (r.turnover > 0) { var tp = Math.round(r.turnover * 100); addLog(function () { return t("logRebal", { y: yn, p: tp }); }); }
+      if (YEARS[yi].hype && tgt[0] > cur0 + 0.1) { G.calm -= 8; addLog(function () { return t("calmHype"); }); }
+      G.target = tgt.slice(); G.dirty = false;
+    }
+    var sc = SCEN[G.sc];
+    G.yr = { Y: Y, yi: yi, yn: yn, m: 0, delta: 0, add: 0, minDD: 0, panic: null, bill: null, moment: null,
+      billMonth: !sc.withdraw && Y >= 2 && rand() < 0.22 ? Math.floor(rand() * 12) : -1, billAmt: Math.round((2000 + rand() * 6000) / 100) * 100, billKind: Math.floor(rand() * 5) };
+    render(true);
+    var mo = yearMoment();
+    if (mo) openMoment(mo, nextMonth); else nextMonth();
+  }
+
+  function yearMoment() {
+    var yr = G.yr, Y = yr.Y, sc = SCEN[G.sc], w = weights(G.you), tot = total(G.you.h), yn = yr.yn;
+    if (G.manager) return null;
+    if (G.sc === "house" && Y === sc.n - 2 && !G.goalAsked) {
+      G.goalAsked = true;
+      return { when: yn, title: t("mGoalT"), big: money(tot) + " / " + money(sc.target), text: t("mGoalTxt", { p: Math.round(w[0] * 100) }), calm: true, opts: [
+        { label: t("oKeep"), desc: t("oKeepD"), fn: function () { yr.moment = "keep"; addLog(function () { return t("logKeep", { y: yn }); }); } },
+        { label: t("oSafe"), desc: t("oSafeD"), fn: function () { var r = rebalTo(G.you, SAFE_W); yr.moment = "safe"; yr.momentTax = r.tax; G.target = SAFE_W.slice(); resetSliders(); addLog(function () { return t("logSafe", { y: yn }); }); } }] };
+    }
+    if (sc.withdraw && Y > 0 && Y - G.lastWdT >= 3 && (G.wdAsked || 0) < 3 && G.withdraw > 1700 && tot > 0 && G.withdraw * 12 / tot > 0.07) {
+      G.lastWdT = Y; G.wdAsked = (G.wdAsked || 0) + 1;
+      var rate = Math.round(G.withdraw * 12 / tot * 100), opts = [{ label: t("oWdKeep", { w: money(G.withdraw) }), desc: t("oWdKeepD"), fn: function () { yr.moment = "wdKeep"; yr.rate = rate; addLog(function () { return t("logWdKeep", { y: yn, w: money(G.withdraw) }); }); } }];
+      [2000, 1700].forEach(function (c) { if (c < G.withdraw) opts.push({ label: t("oWdCut", { w: money(c) }), desc: t("oWdCutD"), fn: function () { G.withdraw = c; yr.moment = "cut"; addLog(function () { return t("logCut", { y: yn, w: money(c) }); }); } }); });
+      return { when: yn, title: t("mWdT"), big: t("mWdBig", { p: rate }), text: t("mWdTxt", { w: money(G.withdraw), p: rate }), opts: opts };
+    }
+    if (Y > 0 && Y - G.lastDriftT >= 3 && Math.abs(w[0] - G.target[0]) >= 0.10) {
+      G.lastDriftT = Y;
+      var a = Math.round(w[0] * 100), b = Math.round(G.target[0] * 100), up = w[0] > G.target[0], tgtCopy = G.target.slice();
+      return { when: yn, title: t("mDriftT"), big: t("mDriftBig", { a: a, b: b }), text: t(up ? "mDriftUp" : "mDriftDown"), calm: true, opts: [
+        { label: t("oLeave"), desc: t("oLeaveD"), fn: function () { yr.moment = up ? "driftUp" : "driftDown"; yr.driftP = a; G.target = weights(G.you); addLog(function () { return t("logLeave", { y: yn, p: a }); }); } },
+        { label: t("oRebal"), desc: t("oRebalD"), fn: function () { var r = rebalTo(G.you, tgtCopy); yr.moment = "rebal"; yr.momentTax = r.tax; resetSliders(); addLog(function () { return t("logRebalPlan", { y: yn, p: b }); }); } }] };
+    }
+    if (YEARS[yr.yi].hype && Y - G.lastHypeT >= 2 && (G.you.h[1] + G.you.h[CASH]) > tot * 0.1) {
+      G.lastHypeT = Y;
+      return { when: yn, title: t("mHypeT"), big: "", text: (G.mode === "true" ? YEARS[yr.yi][lang][0] + " " : "") + t("mHypeTxt", { p: Math.round(w[0] * 100) }), calm: true, opts: [
+        { label: t("oSkip"), desc: t("oSkipD"), fn: function () { yr.moment = "hypeNo"; G.calm += 3; addLog(function () { return t("logHypeNo", { y: yn }); }); } },
+        { label: t("oJoin"), desc: t("oJoinD"), fn: function () {
+          var tot2 = total(G.you.h), pool = G.you.h[1] + G.you.h[CASH], amt = Math.min(tot2 * 0.15, pool);
+          if (pool > 0) { var fc = G.you.h[CASH] / pool; moveP(G.you, CASH, 0, amt * fc); moveP(G.you, 1, 0, amt * (1 - fc)); }
+          yr.moment = "hypeYes"; yr.hypeIdx = G.idx; G.calm -= 8; G.target = weights(G.you); resetSliders(); addLog(function () { return t("logHypeYes", { y: yn }); }); } }] };
+    }
+    return null;
+  }
+
+  function nextMonth() {
+    var yr = G.yr;
+    if (yr.m >= 12) return endYear();
+    var gm = yr.yi * 12 + yr.m, f = flowNow();
+    if (f > 0) { yr.add += f; G.putIn += f; }
+    yr.delta += stepP(G.you, gm, f > 0 ? f : 0, null);
+    stepP(G.twin, gm, f > 0 ? f : 0, null); stepP(G.spx, gm, f > 0 ? f : 0, SPX_W); stepP(G.bal, gm, f > 0 ? f : 0, BAL_W); fundRebal(G.bal, BAL_W);
+    if (f < 0) {
+      var wd = -f;
+      if (total(G.you.h) < wd) { G.withdrawn += total(G.you.h); G.you.h = [0, 0, 0, 0]; G.dead = { yn: yr.yn, k: yr.Y }; }
+      else { payBill(G.you, wd); G.withdrawn += wd; }
+      [["twin", G.twin], ["spx", G.spx], ["bal", G.bal]].forEach(function (x) { var P = x[1]; if (total(P.h) < wd) { if (!G.fundDead[x[0]]) G.fundDead[x[0]] = yr.yn; P.h = [0, 0, 0, 0]; } else payBill(P, wd); });
+    }
+    G.idx *= 1 + M.S[gm] / 100; G.idxPeak = Math.max(G.idxPeak, G.idx);
+    if (G.idx >= G.idxPeak) G.lastPanicDD = 0;
+    var dd = 1 - G.idx / G.idxPeak; yr.minDD = Math.max(yr.minDD, dd);
+    if (yr.m === yr.billMonth) {
+      var pay = payBill(G.you, yr.billAmt); payBill(G.twin, yr.billAmt); payBill(G.spx, yr.billAmt); payBill(G.bal, yr.billAmt);
+      if (pay.short > 0) { G.forced++; G.calm -= 5; }
+      var amt = yr.billAmt, kind = yr.billKind, fc = pay.fromCash, sh = pay.short, yn = yr.yn;
+      var evf = function () { return TXT[lang].ev[kind] + " " + t("cost", { x: money(amt) }) + " " + (sh > 0 ? t("short", { x: money(fc) }) : t("covered")); };
+      yr.bill = { f: evf, short: sh, amt: amt };
+      $("eventBox").hidden = false; $("eventBox").textContent = evf();
+      addLog(function () { return yn + ": " + evf(); });
+    }
+    G.hist.push({ you: total(G.you.h), b: total(G.twin.h), s: total(G.spx.h), f: total(G.bal.h) });
+    yr.m++;
+    var wantPanic = !G.dead && dd >= PANIC_DD && dd >= G.lastPanicDD + 0.05 && !yr.panic && G.you.h[0] > total(G.you.h) * 0.15 && !G.manager;
+    animateMonth(function () {
+      if (G.dead) { G.running = false; G.auto = false; return finish(); }
+      if (wantPanic) openMoment(crashMoment(dd), nextMonth); else nextMonth();
+    });
+  }
+  function animateMonth(cb) {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, dur = reduce ? 1 : monthMs(), t0 = performance.now();
+    var a = G.hist[G.hist.length - 2].you, b = G.hist[G.hist.length - 1].you, g = G;
+    $("monthLabel").textContent = t("month", { m: G.yr.m });
+    function frame(now) {
+      if (G !== g) return;
+      var f = Math.min(1, (now - t0) / dur);
+      drawChart(f); $("valueLabel").textContent = money(a + (b - a) * f);
+      if (f < 1) requestAnimationFrame(frame); else { drawBoard(); paintGoal(); cb(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- moments (the game pauses and asks) ----------
+  function crashMoment(dd) {
+    var yr = G.yr, peakYou = Math.max.apply(null, G.hist.map(function (p) { return p.you; })), loss = peakYou - total(G.you.h), yn = yr.yn, d = Math.round(dd * 100);
+    G.lastPanicDD = dd; yr.panicDD = dd;
+    return { when: t("pWhen", { y: yn, m: yr.m }), title: t("pTitle", { d: d }), big: loss >= 100 ? "−" + money(loss).replace("−", "") : "−" + d + "%",
+      text: loss >= 100 ? t("pText", { x: money(loss) }) : t("pText2"), opts: [
+        { label: t("pHold"), desc: t("pHoldD"), fn: function () { yr.panic = "hold"; G.calm += 5; addLog(function () { return t("logHold", { y: yn, d: d }); }); } },
+        { label: t("pSell"), desc: t("pSellD"), disabled: G.you.h[0] < 100, fn: function () { yr.panic = "sell"; moveP(G.you, 0, CASH, G.you.h[0]); G.calm -= 15; G.sales.push({ idx: G.idx, yn: yn, turn: yr.Y }); G.target = weights(G.you); resetSliders(); addLog(function () { return t("logSell", { y: yn, d: d }); }); } },
+        { label: t("pBuy"), desc: t("pBuyD"), disabled: G.you.h[CASH] < 100, fn: function () { yr.panic = "buy"; moveP(G.you, CASH, 0, G.you.h[CASH] / 2); G.calm += 5; G.target = weights(G.you); resetSliders(); addLog(function () { return t("logBuy", { y: yn, d: d }); }); } }] };
+  }
+  function openMoment(o, after) {
+    $("mWhen").textContent = o.when; $("mTitle").textContent = o.title; $("mBig").textContent = o.big || ""; $("mBig").hidden = !o.big; $("mText").textContent = o.text;
+    $("moment").querySelector(".modal").className = "modal" + (o.calm ? " calm" : "");
+    var box = $("mOpts"); box.innerHTML = "";
+    o.opts.forEach(function (op, i) {
+      var b = document.createElement("button"); b.type = "button"; b.id = "m" + i; b.disabled = !!op.disabled;
+      b.innerHTML = "<strong></strong><span></span>"; b.querySelector("strong").textContent = op.label; b.querySelector("span").textContent = op.desc;
+      b.addEventListener("click", function () { $("moment").hidden = true; op.fn(); G.calm = Math.max(0, Math.min(100, G.calm)); render(true); after(); });
+      box.appendChild(b);
+    });
+    $("moment").hidden = false; $("m0").focus();
+  }
+
+  // ---------- lessons ----------
+  function yearRet(arr, yi) { var v = 1; for (var m = 0; m < 12; m++) v *= 1 + arr[yi * 12 + m] / 100; return v - 1; }
+  function pickLesson(yr) {
+    var s = yearRet(M.S, yr.yi), b = yearRet(M.B, yr.yi), w = weights(G.you), C = [], lastSale = G.sales[G.sales.length - 1], v = total(G.you.h);
+    // Lessons tied to a choice the player just made always show (flag 1).
+    if (yr.panic === "sell") C.push(["L_sellT", "L_sell", { d: Math.round(yr.panicDD * 100), r: moved(G.idx / lastSale.idx - 1) }, 1]);
+    if (lastSale && lastSale.turn === yr.Y - 1) C.push(["L_sellLaterT", "L_sellLater", { y: lastSale.yn, r: moved(G.idx / lastSale.idx - 1) }, 1]);
+    if (yr.moment === "safe") C.push(["L_safeT", "L_safe", {}, 1]);
+    if (yr.moment === "keep") C.push(["L_keepT", "L_keep", {}, 1]);
+    if (yr.moment === "cut") C.push(["L_cutT", "L_cut", { w: money(G.withdraw) }, 1]);
+    if (yr.moment === "wdKeep") C.push(["L_wdKeepT", "L_wdKeep", { w: money(G.withdraw), p: yr.rate }, 1]);
+    if (yr.moment === "hypeYes") C.push(["L_hypeYesT", "L_hypeYes", { r: moved(G.idx / yr.hypeIdx - 1) }, 1]);
+    if (yr.moment === "hypeNo") C.push(["L_hypeNoT", "L_hypeNo", {}, 1]);
+    if (yr.moment === "rebal") C.push(["L_rebalT", "L_rebal", { x: money(yr.momentTax || 0) }, 1]);
+    if (yr.moment === "driftUp") C.push(["L_driftT", "L_drift", { p: yr.driftP }, 1]);
+    if (yr.moment === "driftDown") C.push(["L_driftDownT", "L_driftDown", { p: yr.driftP }, 1]);
+    if (yr.panic === "buy") C.push(["L_buyT", "L_buy", { d: Math.round(yr.panicDD * 100) }, 1]);
+    if (yr.panic === "hold") C.push(["L_holdT", "L_hold", { d: Math.round(yr.minDD * 100) }, 1]);
+    // Market lessons: show while new.
+    if (yr.bill && yr.bill.short > 0) C.push(["L_forcedT", "L_forced", { x: money(yr.bill.amt) }]);
+    if (s < -0.03 && b < -0.03) C.push(["L_bothT", "L_both", { s: moved(s), b: moved(b) }]);
+    if (s < -0.05 && b > 0 && w[1] >= 0.15) C.push(["L_divT", "L_div", { s: moved(s), b: moved(b) }]);
+    // A recap every fifth year.
+    if (yr.Y % 5 === 4) {
+      if (G.manager) C.push(["L_feeT", "L_fee", { x: money(G.you.fees) }]);
+      if (SCEN[G.sc].withdraw) C.push(["L_retSumT", "L_retSum", { w: money(G.withdrawn), v: money(v) }]);
+      else if (v >= G.putIn) C.push(["L_growT", "L_grow", { p: money(G.putIn), v: money(v), g: money(v - G.putIn) }]);
+      else C.push(["L_growT", "L_growLow", { p: money(G.putIn), v: money(v) }]);
+    }
+    var L = C.filter(function (c) { return c[3] || (G.lessonSeen[c[1]] || 0) < 2; })[0];
+    if (!L) return null;
+    G.lessonSeen[L[1]] = (G.lessonSeen[L[1]] || 0) + 1;
+    return L;
+  }
+  function endYear() {
+    var yr = G.yr, yn = yr.yn, delta = yr.delta, v = total(G.you.h);
+    G.lastDelta = { d: delta, yn: yn };
+    var L = pickLesson(yr);
+    if (L) { G.lastLesson = { L: L, yn: yn }; G.lessons.push({ yn: yn, L: L }); }
+    addLog(function () { return t("logYear", { y: yn, s: (delta >= 0 ? "+" : "−") + money(Math.abs(delta)), v: money(v) }); });
+    G.turn++; G.running = false;
+    if (!G.dirty) resetSliders();
+    if (G.turn >= G.years.length) { var g = G; G.auto = false; render(); setTimeout(function () { if (G === g) finish(); }, 1800); return; }
+    if (G.auto && G.pauseReq) { G.auto = false; G.pauseReq = false; }
+    render();
+    if (G.auto) scheduleNext(L ? 2200 : 700);
+  }
+
+  // ---------- drawing ----------
+  function moodLine() {
+    var Y = Math.min(G.turn, G.years.length - 1), yi = G.years[Y], s;
+    if (G.mode === "true") return YEARS[yi][lang][0];
+    if (Y === 0) s = t("moodStart");
+    else { var r = yearRet(M.S, G.years[Y - 1]); s = t(r >= 0.2 ? "moodBoom" : r >= 0 ? "moodOk" : r >= -0.1 ? "moodBad" : "moodCrash", { r: moved(r) }); }
+    return s + (YEARS[yi].hype ? t("moodHype") : "");
+  }
+  function showYearResult() {
+    var dl = $("deltaLabel");
+    if (G.lastDelta) { var up = G.lastDelta.d >= 0; dl.textContent = t(up ? "gained" : "lost", { x: money(Math.abs(G.lastDelta.d)), y: G.lastDelta.yn }); dl.className = "delta show " + (up ? "up" : "down"); }
+    if (G.lastLesson) { var L = G.lastLesson.L; $("lessonBox").querySelector(".eyebrow").textContent = t("lessonFrom", { y: G.lastLesson.yn }); $("lessonTitle").textContent = t(L[0]); $("lessonText").textContent = t(L[1], L[2]); $("lessonBox").hidden = false; }
+  }
+  function paintGoal() {
+    var sc = SCEN[G.sc], v = total(G.you.h), n = G.years.length, txt, p;
+    if (G.sc === "house") { txt = t("gHouse", { t: money(sc.target), y: yearName(n - 1), v: money(v) }); p = v / sc.target; }
+    else if (G.sc === "retire") { var k = Math.min(n, G.turn + (G.running ? 1 : 0)); txt = t("gRetire", { w: money(G.withdraw), n: n, k: Math.max(1, k), v: money(v) }); p = G.turn / n; }
+    else { var d = v - total(G.bal.h); txt = t("gBuild", { n: n, d: (d >= 0 ? "+" : "−") + money(Math.abs(d)) }); p = G.turn / n; }
+    $("goalText").textContent = txt; $("goalBar").style.width = Math.max(0, Math.min(100, p * 100)) + "%";
+    $("goalBar").style.background = G.sc === "house" ? (p >= 1 ? "var(--good)" : "var(--accent)") : "#5CC8FF";
+  }
+  function render(midYear) {
+    var sc = SCEN[G.sc], i = Math.min(G.turn, G.years.length - 1);
+    $("turnLabel").textContent = t("turn", { n: i + 1, t: G.years.length });
+    $("yearLabel").textContent = yearName(i); if (!midYear) $("monthLabel").textContent = "";
+    $("headline").textContent = moodLine();
+    $("valueLabel").textContent = money(total(G.you.h));
+    if (!midYear) { if (G.turn > 0) showYearResult(); else { $("deltaLabel").className = "delta"; $("lessonBox").hidden = true; } }
+    if (!midYear) { $("eventBox").hidden = !(G.yr && G.yr.bill); if (G.yr && G.yr.bill) $("eventBox").textContent = G.yr.yn + ": " + G.yr.bill.f(); }
+    $("calmLabel").textContent = Math.round(G.calm); $("calmBar").style.width = G.calm + "%";
+    $("putInName").textContent = sc.withdraw ? t("withdrawn") : t("putIn");
+    $("putInLabel").textContent = money(sc.withdraw ? G.withdrawn : G.putIn); $("feesLabel").textContent = money(G.you.fees); $("taxLabel").textContent = money(G.you.tax);
+    $("forcedLabel").textContent = G.forced; $("cashLabel").textContent = money(G.you.h[CASH]);
+    $("flowFixed").textContent = sc.withdraw ? t("wdFixed", { x: money(G.withdraw) }) : sc.save ? t("saveFixed", { x: money(sc.save) }) : "";
+    $("lockedBox").hidden = !G.manager;
+    onGameMix(); drawChart(1); drawBoard(); paintGoal(); paintRunBtn();
+  }
+  function drawBoard() {
+    var last = G.hist[G.hist.length - 1], rows = [["sYou", last.you, "#F2B33D"], ["sSpx", last.s, "#5CC8FF"], ["sBal", last.f, "#B9A4FF"]], max = Math.max(last.you, last.s, last.f) || 1;
+    $("board").innerHTML = rows.map(function (r) { return '<div class="r"><span>' + t(r[0]) + '</span><div class="bar"><span style="width:' + (r[1] / max * 100).toFixed(1) + '%;background:' + r[2] + '"></span></div><span class="v" style="color:' + r[2] + '">' + money(r[1]) + '</span></div>'; }).join("");
+    var diff = last.you - last.f, chg = last.you - last.b, vd = $("verdict");
+    var main = Math.abs(diff) < 1 ? t("even") : t(diff > 0 ? "ahead" : "behind", { x: money(Math.abs(diff)) });
+    var sub = Math.abs(chg) < 1 ? t("chgNone") : t(chg > 0 ? "chgUp" : "chgDown", { x: money(Math.abs(chg)) });
+    vd.innerHTML = main + '<div class="small" style="font-weight:500;margin-top:4px;color:var(--muted)">' + sub + '</div>';
+    vd.className = "verdict" + (Math.abs(diff) < 1 ? "" : diff > 0 ? " up" : " down");
+  }
+  function drawChart(f) {
+    var W = 680, H = 270, L = 64, R = 86, T = 14, B = 30, N = G.years.length * 12, hist = G.hist, n = hist.length - 1;
+    var max = Math.max.apply(null, hist.map(function (p) { return Math.max(p.you, p.s, p.f); }).concat(G.sc === "house" ? [SCEN.house.target] : [])) * 1.1;
+    var step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+    function x(i) { return L + (W - L - R) * i / N; } function y(v) { return T + (H - T - B) * (1 - Math.max(0, v) / top); }
+    var s = "", every = G.years.length > 12 ? 5 : 2;
+    for (var g = 0; g <= top + 1; g += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#2A4064" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + money(g) + '</text>';
+    for (var k = every; k <= G.years.length; k += every) { var lbl = G.mode === "true" ? String(YEARS[G.years[k - 1]].y) : t("year", { n: k }); s += '<line x1="' + x(k * 12) + '" x2="' + x(k * 12) + '" y1="' + (H - B) + '" y2="' + (H - B + 4) + '" stroke="#2A4064"/><text x="' + x(k * 12) + '" y="' + (H - 8) + '" text-anchor="middle">' + lbl + '</text>'; }
+    if (G.sc === "house") { var gy = y(SCEN.house.target); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="#9EE6B4" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (L + 4) + '" y="' + (gy - 5) + '" style="fill:#9EE6B4">' + t("goalLine") + '</text>'; }
+    var ends = [];
+    [["f", "#B9A4FF", 2.5], ["s", "#5CC8FF", 2.5], ["you", "#F2B33D", 3.5]].forEach(function (c) {
+      var pts = [];
+      for (var i = 0; i < n; i++) pts.push(x(i).toFixed(1) + "," + y(hist[i][c[0]]).toFixed(1));
+      var ev = hist[n - 1] ? hist[n - 1][c[0]] + (hist[n][c[0]] - hist[n - 1][c[0]]) * f : hist[n][c[0]], ex = x(n - 1 + f);
+      if (n === 0) { ev = hist[0][c[0]]; ex = x(0); }
+      pts.push(ex.toFixed(1) + "," + y(ev).toFixed(1));
+      s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + c[1] + '" stroke-width="' + c[2] + '" stroke-linejoin="round" stroke-linecap="round"/>';
+      s += '<circle cx="' + ex.toFixed(1) + '" cy="' + y(ev).toFixed(1) + '" r="' + (c[0] === "you" ? 6 : 4) + '" fill="' + c[1] + '" stroke="#0F1B2D" stroke-width="2"/>';
+      ends.push({ x: ex, y: y(ev), v: ev, c: c[1] });
+    });
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (var e = 1; e < ends.length; e++) if (ends[e].y - ends[e - 1].y < 15) ends[e].y = ends[e - 1].y + 15;
+    ends.forEach(function (e) { s += '<text x="' + (e.x + 10).toFixed(1) + '" y="' + (Math.min(H - B, e.y) + 4).toFixed(1) + '" style="fill:' + e.c + ';font-weight:700;font-size:12px">' + money(e.v) + '</text>'; });
+    $("chart").innerHTML = s;
+  }
+  function niceStep(raw) { var p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1)))), q = raw / p; return (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * p; }
+
+  // ---------- end ----------
+  function finish() {
+    var sc = SCEN[G.sc], you = total(G.you.h), b = total(G.twin.h), sp = total(G.spx.h), bf = total(G.bal.h), diff = you - bf, chg = you - b, n = G.years.length, win, title;
+    if (G.sc === "house") { win = you >= sc.target; title = win ? t("endWinHouse", { v: money(you) }) : t("endLoseHouse", { x: money(sc.target - you), v: money(you), t: money(sc.target) }); }
+    else if (G.sc === "retire") { win = !G.dead; title = win ? t("endWinRetire", { n: n, v: money(you) }) : t("endLoseRetire", { y: G.dead.yn, k: G.dead.k + 1, n: n }); }
+    else { win = diff > 0; title = win ? t("endWinBuild", { v: money(you) }) : t("endLoseBuild", { v: money(you) }); }
+    $("endEyebrowEl").textContent = win ? t("endWin") : t("endLose"); $("endEyebrowEl").style.color = win ? "var(--good)" : "var(--bad)";
+    $("endTitle").textContent = title;
+    var fd = function (k, v) { return G.fundDead[k] ? t("ranOut", { y: G.fundDead[k] }) : money(v); };
+    var parts = [Math.abs(diff) < 1 ? t("sumEven") : t(diff > 0 ? "sumAhead" : "sumBehind", { x: money(Math.abs(diff)) }), G.fundDead.spx ? t("sumSpxDead", { y: G.fundDead.spx }) : t("sumSpx", { x: money(sp) }),
+      Math.abs(chg) < 1 ? t("chgNoneEnd") : t(chg > 0 ? "chgUp" : "chgDown", { x: money(Math.abs(chg)) })];
+    if (!sc.withdraw) parts.push(G.forced > 0 ? t("shortN", { n: G.forced }) : t("noShort"));
+    $("endSummary").textContent = parts.join(" ");
+    $("takeaway").textContent = t(sc.withdraw ? "tkRetire" : G.sc === "house" ? "tkHouse" : "tkBuild");
+    var cw = TXT[lang].calmWords[G.calm >= 80 ? 3 : G.calm >= 55 ? 2 : G.calm >= 30 ? 1 : 0];
+    var cards = [[t("cardYou"), money(you), "#F2B33D"], [t("sSpx"), fd("spx", sp), "#5CC8FF"], [t("sBal"), fd("bal", bf), "#B9A4FF"], [t("sNothing"), fd("twin", b), "#A0AEC2"],
+      [sc.withdraw ? t("withdrawn") : t("putIn"), money(sc.withdraw ? G.withdrawn : G.putIn), "var(--fg)"], [t("cardCalm"), Math.round(G.calm) + " · " + cw, "var(--fg)"], [t("fees") + " / " + t("taxes"), money(G.you.fees) + " / " + money(G.you.tax), "var(--fg)"]];
+    $("scoreGrid").innerHTML = cards.map(function (c) { return '<div class="panel"><span class="muted small">' + c[0] + '</span><b style="color:' + c[2] + '">' + c[1] + '</b></div>'; }).join("");
+    var seen = {}, items = "";
+    G.lessons.forEach(function (x) { if (seen[x.L[0]]) return; seen[x.L[0]] = true; items += "<li><strong>" + t(x.L[0]) + "</strong> (" + x.yn + "): " + t(x.L[1], x.L[2]) + "</li>"; });
+    $("learnedList").innerHTML = items || "<li>" + t("noLessons") + "</li>";
+    var rows = "<tr><th>" + t("thTurn") + "</th><th>" + t("thYear") + "</th><th>" + t("a0") + "</th><th>" + t("a1") + "</th><th>" + t("a2") + "</th></tr>";
+    G.years.forEach(function (yi, i) { rows += "<tr><td>" + (i + 1) + "</td><td>" + YEARS[yi].y + "</td>" + [M.S, M.B, M.G].map(function (a) { var r = yearRet(a, yi); return '<td style="color:' + (r < 0 ? "var(--bad)" : "var(--fg)") + '">' + pct(r) + "</td>"; }).join("") + "</tr>"; });
+    $("revealTable").innerHTML = rows;
+    show("end");
+  }
+
+  $("saveSlider").addEventListener("input", function (e) { $("saveOut").textContent = money(+e.target.value); if (G) G.save = +e.target.value; });
+  $("beginBtn").addEventListener("click", function () { newGame(setup.mode); });
+  $("playBtn").addEventListener("click", onRunBtn);
+  $("speedBtn").addEventListener("click", function () { speedI = (speedI + 1) % SPEEDS.length; paintRunBtn(); });
+  $("fireBtn").addEventListener("click", function () { if (G.running) return; G.manager = false; G.you.fee = INDEX_FEE; G.target = weights(G.you); resetSliders(); addLog(function () { return t("firedLog"); }); render(); });
+  $("againBtn").addEventListener("click", function () { newGame("shuffled"); });
+  $("menuBtn").addEventListener("click", function () { G = null; show("start"); });
+  $("restartBtn").addEventListener("click", function () { if (G) { G.auto = false; } G = null; $("moment").hidden = true; show("start"); });
+  applyLang();
+})();
+</script>
+
+</body>
+</html>
